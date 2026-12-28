@@ -158,6 +158,16 @@ export default function Navbar() {
                           <Package className="h-3.5 w-3.5 text-[#9CAF88]" />
                           Mis Pedidos
                         </Link>
+                        {isAdmin && (
+                          <Link
+                            to="/admin"
+                            onClick={() => setAccountMenuOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 font-medium text-[#2D2D2D] bg-[#9CAF88]/15 hover:bg-[#9CAF88]/25"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5 text-[#2D2D2D]" />
+                            Panel Admin
+                          </Link>
+                        )}
                       </div>
                       <div className="border-t border-[#E5E5E0] pt-1">
                         <button

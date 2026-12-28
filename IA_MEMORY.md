@@ -40,7 +40,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 
 ## 4. Estructura de Módulos (`src/`)
 - `src/lib/supabase.js` — Cliente Supabase y bandera `isSupabaseConfigured`.
-- `src/context/AuthContext.jsx` — Sesión, perfil, `isAdmin`, `signIn`, `signUp`, `signOut`.
+- `src/context/AuthContext.jsx` — Sesión, perfil con `.select('*')` + fallback mínimo (`id, email, full_name, phone, role`) para no romper `isAdmin` si faltan columnas migradas, `signIn`, `signUp`, `signOut`.
 - `src/context/CartContext.jsx` — Carrito persistente en `localStorage`, drawer y cálculo de envío.
 - `src/services/productService.js` — Lectura de catálogo, `getProductById`, `getRelatedProducts`, CRUD admin y subida de imágenes a Storage (`product-images`).
 - `src/services/reviewService.js` — Lectura, creación y borrado de reseñas en `product_reviews` (con fallback demo local y validación UUID/sanitización).

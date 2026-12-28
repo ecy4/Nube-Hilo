@@ -15,19 +15,32 @@ export function AuthProvider({ children }) {
       return null;
     }
 
+    // Usar select('*') evita errores 400 si alguna columna opcional aún no ha sido migrada
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, email, full_name, display_name, phone, document_id, birth_date, preferences, role')
+      .select('*')
       .eq('id', userId)
       .maybeSingle();
 
-    if (error) {
+    if (!error && data) {
+      setProfile(data);
+      return data;
+    }
+
+    // Fallback mínimo garantizado para full_name y role (admin)
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from('profiles')
+      .select('id, email, full_name, phone, role')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (fallbackError) {
       setProfile(null);
       return null;
     }
 
-    setProfile(data);
-    return data;
+    setProfile(fallbackData);
+    return fallbackData;
   }
 
   useEffect(() => {

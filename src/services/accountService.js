@@ -24,7 +24,7 @@ export async function updateUserProfile(userId, payload) {
     .from('profiles')
     .update(updateData)
     .eq('id', userId)
-    .select('id, email, full_name, display_name, phone, document_id, birth_date, preferences, role')
+    .select('*')
     .single();
 
   if (error) throw error;
