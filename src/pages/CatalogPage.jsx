@@ -108,19 +108,19 @@ export default function CatalogPage({ autoFocusSearch = false }) {
     maxPrice !== DEFAULT_MAX_PRICE;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-12">
       {/* Hero editorial dividido */}
       <section className="overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-white shadow-[0_1px_3px_rgba(45,45,45,0.03)]">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Columna editorial izquierda */}
-          <div className="flex flex-col justify-between p-8 sm:p-12 lg:col-span-7 lg:p-14">
+          <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6 lg:p-12 xl:p-16">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#2D2D2D]/80">
                 <Sparkles className="h-3.5 w-3.5 text-[#9CAF88]" />
                 Colección Esencial 2026
               </span>
 
-              <h1 className="mt-6 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl sm:leading-[1.12]">
+              <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl sm:leading-[1.1] xl:text-[54px]">
                 Siluetas serenas para vestir todos los días.
               </h1>
 
@@ -129,11 +129,11 @@ export default function CatalogPage({ autoFocusSearch = false }) {
                 texturas atemporales. Diseñadas para combinar sin esfuerzo y acompañarte por años.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={scrollToCatalog}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-xs font-medium tracking-wide text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-xs font-medium tracking-wide text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
                 >
                   Explorar colección
                   <ArrowDownRight className="h-4 w-4" />
@@ -145,31 +145,31 @@ export default function CatalogPage({ autoFocusSearch = false }) {
                     updateQueryParam({ category: 'Abrigos' });
                     scrollToCatalog();
                   }}
-                  className="rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-5 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-white"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-5 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-white"
                 >
                   Ver abrigos &amp; capas
                 </button>
               </div>
             </div>
 
-            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-[#E5E5E0]/80 pt-6 text-xs">
+            <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#E5E5E0]/80 pt-6 text-xs sm:mt-10 sm:gap-4">
               <div>
                 <p className="font-semibold text-[#2D2D2D]">100% Fibras</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Lino y algodón natural</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Lino y algodón</p>
               </div>
               <div>
                 <p className="font-semibold text-[#2D2D2D]">Envío Gratis</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Desde $150.000 COP</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Desde $150.000</p>
               </div>
               <div>
                 <p className="font-semibold text-[#2D2D2D]">Entrega Exacta</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Confirmada en mapa</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Pin en mapa</p>
               </div>
             </div>
           </div>
 
           {/* Columna fotográfica editorial derecha */}
-          <div className="relative min-h-[300px] bg-[#FAF9F6] lg:col-span-5 lg:min-h-[460px]">
+          <div className="relative min-h-[280px] bg-[#FAF9F6] sm:min-h-[380px] lg:col-span-6 lg:min-h-[500px]">
             <img
               src={HERO_EDITORIAL_IMAGE}
               alt="Colección minimalista Nube & Hilo en tonos neutros"
@@ -235,9 +235,9 @@ export default function CatalogPage({ autoFocusSearch = false }) {
       <section
         id="catalogo"
         ref={catalogSectionRef}
-        className="mt-10 scroll-mt-20 space-y-4 rounded-3xl border border-[#E5E5E0] bg-white p-4 sm:p-6"
+        className="mt-8 scroll-mt-20 space-y-4 rounded-3xl border border-[#E5E5E0] bg-white p-4 sm:mt-10 sm:p-6"
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           {/* Buscador */}
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/45" />
@@ -247,27 +247,29 @@ export default function CatalogPage({ autoFocusSearch = false }) {
               value={search}
               onChange={(e) => updateQueryParam({ q: e.target.value }, { replace: true })}
               placeholder="Buscar camisas, lino, abrigos, tejidos..."
-              className="w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-11 pr-10 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
+              className="min-h-[44px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-11 pr-10 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => updateQueryParam({ q: '' })}
                 aria-label="Limpiar búsqueda"
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#2D2D2D]/45 hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#2D2D2D]/45 hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          {/* Precio máximo y orden */}
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-3">
-              <SlidersHorizontal className="h-4 w-4 text-[#2D2D2D]/50" />
-              <label className="text-xs text-[#2D2D2D]/70">
-                Hasta <strong className="text-[#2D2D2D]">{formatPrice(maxPrice)}</strong>
-              </label>
+          {/* Precio máximo y orden apilados en móvil */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
+            <div className="flex items-center justify-between gap-3 rounded-full border border-[#E5E5E0]/70 bg-[#FAF9F6] px-4 py-2 sm:border-0 sm:bg-transparent sm:p-0">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#2D2D2D]/50" />
+                <label className="text-xs text-[#2D2D2D]/70 whitespace-nowrap">
+                  Hasta <strong className="text-[#2D2D2D]">{formatPrice(maxPrice)}</strong>
+                </label>
+              </div>
               <input
                 type="range"
                 min={50000}
@@ -275,14 +277,14 @@ export default function CatalogPage({ autoFocusSearch = false }) {
                 step={10000}
                 value={maxPrice}
                 onChange={(e) => updateQueryParam({ max: Number(e.target.value) })}
-                className="w-28 accent-[#2D2D2D]"
+                className="w-28 accent-[#2D2D2D] sm:w-32"
               />
             </div>
 
             <select
               value={sortBy}
               onChange={(e) => updateQueryParam({ sort: e.target.value })}
-              className="rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-4 py-2 text-xs font-medium text-[#2D2D2D] focus:border-[#2D2D2D] focus:outline-none"
+              className="min-h-[42px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-4 py-2 text-xs font-medium text-[#2D2D2D] focus:border-[#2D2D2D] focus:outline-none sm:w-auto"
             >
               <option value="featured">Destacados</option>
               <option value="price-asc">Precio: menor a mayor</option>
@@ -291,9 +293,9 @@ export default function CatalogPage({ autoFocusSearch = false }) {
           </div>
         </div>
 
-        {/* Categorías y contador */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap gap-2">
+        {/* Categorías con scroll horizontal en móvil y contador */}
+        <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-nowrap gap-2 overflow-x-auto whitespace-nowrap pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
             {PRODUCT_CATEGORIES.map((cat) => {
               const active = category === cat;
               return (
@@ -301,7 +303,7 @@ export default function CatalogPage({ autoFocusSearch = false }) {
                   key={cat}
                   type="button"
                   onClick={() => updateQueryParam({ category: cat })}
-                  className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-all ${
                     active
                       ? 'bg-[#2D2D2D] text-[#FAF9F6]'
                       : 'border border-[#E5E5E0] bg-[#FAF9F6] text-[#2D2D2D]/75 hover:border-[#D4C5B9] hover:text-[#2D2D2D]'
@@ -313,7 +315,7 @@ export default function CatalogPage({ autoFocusSearch = false }) {
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#2D2D2D]/55">
+          <div className="flex shrink-0 items-center justify-between gap-3 text-xs text-[#2D2D2D]/55 sm:justify-end">
             <span>
               {filteredProducts.length}{' '}
               {filteredProducts.length === 1 ? 'prenda' : 'prendas'}
@@ -331,14 +333,14 @@ export default function CatalogPage({ autoFocusSearch = false }) {
         </div>
       </section>
 
-      {/* Grid de productos */}
+      {/* Grid de productos: 1 col móvil, 2 tablet, 3 desktop, 4 pantallas grandes */}
       <section className="mt-8">
         {loading ? (
-          <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               <div
                 key={i}
-                className="h-[500px] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white"
+                className="h-[480px] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white"
               />
             ))}
           </div>
@@ -353,13 +355,13 @@ export default function CatalogPage({ autoFocusSearch = false }) {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="mt-5 rounded-full border border-[#2D2D2D] px-5 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
+              className="mt-5 min-h-[44px] rounded-full border border-[#2D2D2D] px-5 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
             >
               Limpiar filtros
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

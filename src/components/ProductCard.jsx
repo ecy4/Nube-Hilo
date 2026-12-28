@@ -209,13 +209,13 @@ export default function ProductCard({ product }) {
             </div>
           </div>
 
-          {/* Botón sutil + Ver detalle */}
+          {/* Botón sutil + Ver detalle (táctiles >= 44px en móvil) */}
           <div className="flex items-center gap-2 pt-0.5">
             <button
               type="button"
               disabled={isOutOfStock}
               onClick={handleAdd}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-4 py-2.5 text-xs font-medium text-[#2D2D2D] transition-all duration-200 hover:border-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:border-[#E5E5E0] disabled:bg-[#FAF9F6] disabled:text-[#2D2D2D]/35"
+              className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-4 py-2.5 text-xs font-medium text-[#2D2D2D] transition-all duration-200 hover:border-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:border-[#E5E5E0] disabled:bg-[#FAF9F6] disabled:text-[#2D2D2D]/35"
             >
               <Plus className="h-3.5 w-3.5" />
               {isOutOfStock ? 'Sin stock' : 'Agregar a la bolsa'}
@@ -225,7 +225,7 @@ export default function ProductCard({ product }) {
               to={detailPath}
               onClick={(e) => e.stopPropagation()}
               title="Ver detalle de la prenda"
-              className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E0] bg-white px-3 py-2.5 text-[11px] font-medium text-[#2D2D2D]/75 transition-colors hover:border-[#2D2D2D] hover:text-[#2D2D2D]"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-[#E5E5E0] bg-white px-3.5 py-2.5 text-[11px] font-medium text-[#2D2D2D]/75 transition-colors hover:border-[#2D2D2D] hover:text-[#2D2D2D]"
             >
               Ver detalle
               <ArrowUpRight className="h-3.5 w-3.5" />

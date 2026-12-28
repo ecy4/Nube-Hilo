@@ -182,7 +182,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10 xl:px-12">
       <h1 className="text-2xl font-semibold tracking-tight text-[#2D2D2D] sm:text-3xl">
         Finalizar Compra
       </h1>
@@ -469,7 +469,7 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting || !isAuthenticated}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90 disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/45"
+              className="mt-6 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90 disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/45"
             >
               <ShieldCheck className="h-4 w-4" />
               {submitting ? 'Validando y procesando...' : 'Confirmar y Pagar'}

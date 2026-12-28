@@ -18,7 +18,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#2D2D2D]">
+          <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF9F6] text-[#2D2D2D]">
             <Navbar />
             <CartDrawer />
 

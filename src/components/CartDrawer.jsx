@@ -36,7 +36,7 @@ export default function CartDrawer() {
       />
 
       {/* Drawer */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FAF9F6] shadow-2xl">
+      <aside className="relative z-10 flex h-full w-full flex-col bg-[#FAF9F6] shadow-2xl sm:w-[420px]">
         <div className="flex items-center justify-between border-b border-[#E5E5E0] bg-white px-6 py-4">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="h-5 w-5 text-[#2D2D2D]" />
@@ -163,7 +163,7 @@ export default function CartDrawer() {
             <button
               type="button"
               onClick={handleCheckout}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
+              className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
             >
               Continuar al pago
               <ArrowRight className="h-4 w-4" />

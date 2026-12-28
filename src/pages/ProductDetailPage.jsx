@@ -91,11 +91,11 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
         <div className="h-6 w-48 animate-pulse rounded-full bg-[#E5E5E0]/70" />
-        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <div className="aspect-[3/4] animate-pulse rounded-3xl bg-white border border-[#E5E5E0] lg:col-span-6" />
-          <div className="h-[520px] animate-pulse rounded-3xl bg-white border border-[#E5E5E0] lg:col-span-6" />
+        <div className="mt-8 flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:gap-12">
+          <div className="aspect-[3/4] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white" />
+          <div className="h-[520px] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white" />
         </div>
       </div>
     );
@@ -147,13 +147,13 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-10 lg:px-10 xl:px-12">
       {/* Breadcrumb y botón Volver */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-4 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-4 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Volver
@@ -178,10 +178,10 @@ export default function ProductDetailPage() {
         </nav>
       </div>
 
-      {/* Layout principal de 2 columnas */}
-      <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
+      {/* Layout principal: apilado en móvil, 2 columnas en desktop */}
+      <div className="mt-6 flex flex-col gap-8 sm:mt-8 lg:grid lg:grid-cols-2 lg:gap-12">
         {/* Columna izquierda: Galería 3:4 */}
-        <div className="lg:col-span-6">
+        <div>
           <div className="group relative aspect-[3/4] overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-[#F5F3EE]">
             <img
               src={images[imageIndex]}
@@ -240,7 +240,7 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Columna derecha: Compra y detalles */}
-        <div className="lg:col-span-6">
+        <div>
           <div className="rounded-[28px] border border-[#E5E5E0] bg-white p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#2D2D2D]/75">
@@ -374,7 +374,7 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={isOutOfStock}
                 onClick={handleAddToBag}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-medium tracking-wide transition-all ${
+                className={`flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-medium tracking-wide transition-all ${
                   addedFeedback
                     ? 'bg-[#9CAF88] text-[#2D2D2D]'
                     : 'bg-[#2D2D2D] text-[#FAF9F6] hover:bg-[#2D2D2D]/90'
@@ -491,7 +491,7 @@ export default function ProductDetailPage() {
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
             {related.map((item) => (
               <ProductCard key={item.id} product={item} />
             ))}

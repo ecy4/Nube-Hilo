@@ -60,6 +60,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Autenticación e Historial de pedidos del cliente
 - [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
 - [x] Vista de Detalle de Prenda (`/producto/:id`), Guía de Tallas, Prendas Relacionadas y Reseñas (`public.product_reviews` con RLS)
+- [x] Optimización Desktop (`max-w-[1440px]`, grid 4 columnas en `xl`, Hero 6/6) y Mobile-first (menú hamburguesa en drawer, categorías con scroll horizontal suave, botones táctiles `>= 44px`, tablas `overflow-x-auto` y `overflow-x-hidden` global)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

@@ -72,7 +72,7 @@ export default function LocationMap({
   longitude = -74.0721,
   onChange,
   draggable = true,
-  heightClass = 'h-72',
+  heightClass = 'h-[280px] sm:h-[360px]',
   popupText = 'Punto de entrega confirmado',
 }) {
   const position = [Number(latitude) || 4.711, Number(longitude) || -74.0721];
@@ -96,7 +96,7 @@ export default function LocationMap({
         <MapContainer
           center={position}
           zoom={15}
-          scrollWheelZoom={draggable}
+          scrollWheelZoom={false}
           className="h-full w-full"
         >
           <TileLayer

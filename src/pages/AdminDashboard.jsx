@@ -166,7 +166,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E0] pb-6">
         <div>
@@ -322,7 +322,7 @@ export default function AdminDashboard() {
               </div>
 
               <div className="overflow-x-auto rounded-3xl border border-[#E5E5E0] bg-white">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[680px] text-left text-sm">
                   <thead className="border-b border-[#E5E5E0] bg-[#FAF9F6] text-xs uppercase text-[#2D2D2D]/60">
                     <tr>
                       <th className="px-5 py-3.5">Prenda</th>
@@ -418,7 +418,7 @@ export default function AdminDashboard() {
           {tab === 'orders' && (
             <div className="mt-8 space-y-6">
               <div className="overflow-x-auto rounded-3xl border border-[#E5E5E0] bg-white">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[680px] text-left text-sm">
                   <thead className="border-b border-[#E5E5E0] bg-[#FAF9F6] text-xs uppercase text-[#2D2D2D]/60">
                     <tr>
                       <th className="px-5 py-3.5">Pedido</th>

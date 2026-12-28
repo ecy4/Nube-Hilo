@@ -12,11 +12,22 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
     background-color: #FAF9F6;
     color: #2D2D2D;
     scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  /* Utilidad para barras de categorías con scroll horizontal limpio */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 
   /* Corrección de z-index para controles Leaflet frente a drawers/headers */
