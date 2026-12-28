@@ -63,12 +63,13 @@ export async function getProductById(id) {
 
   const trimmed = id.trim();
 
-  // Si Supabase está configurado y el id es UUID válido, consultar primero allí
-  if (isSupabaseConfigured && supabase && isValidUuid(trimmed)) {
+  // Si Supabase está configurado, consultar por id (UUID) o por slug amigable
+  if (isSupabaseConfigured && supabase) {
+    const column = isValidUuid(trimmed) ? 'id' : 'slug';
     const { data, error } = await supabase
       .from('products')
       .select('*')
-      .eq('id', trimmed)
+      .eq(column, trimmed)
       .eq('is_active', true)
       .maybeSingle();
 

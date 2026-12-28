@@ -5,12 +5,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Heart,
+  Link2,
+  MessageCircle,
   Minus,
   Plus,
   RefreshCw,
   Ruler,
+  ShieldCheck,
   ShoppingBag,
   Truck,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -18,6 +23,8 @@ import ProductCard from '../components/ProductCard';
 import ProductReviews from '../components/ProductReviews';
 import SizeGuideModal from '../components/SizeGuideModal';
 import { useCart } from '../context/CartContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
+import { useWishlist } from '../context/WishlistContext';
 import { PRODUCT_CARE_DEFAULTS } from '../data/mockProducts';
 import { getProductById, getRelatedProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
@@ -31,10 +38,13 @@ export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { enabledPaymentMethods, freeShippingThreshold } = useStoreSettings();
+  const { isFavorite, toggleFavorite } = useWishlist();
 
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const [imageIndex, setImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState('M');
@@ -145,6 +155,36 @@ export default function ProductDetailPage() {
     setAddedFeedback(true);
     window.setTimeout(() => setAddedFeedback(false), 2000);
   }
+
+  function handleBuyNow() {
+    if (isOutOfStock) return;
+    addToCart(product, {
+      size: selectedSize,
+      color: selectedColor,
+      quantity,
+      openBag: false,
+    });
+    navigate('/checkout');
+  }
+
+  async function handleCopyLink() {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // Ignorar si el navegador bloquea clipboard
+    }
+  }
+
+  function handleShareWhatsApp() {
+    const url = window.location.href;
+    const text = `Mira esta prenda en Nube & Hilo: ${product.name} (${formatPrice(product.price)}) — ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  const favorited = isFavorite(product.id);
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-10 lg:px-10 xl:px-12">
@@ -346,52 +386,133 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Cantidad + Botón Agregar */}
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="inline-flex items-center justify-between rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-2 py-1 sm:w-32">
+            {/* Cantidad + Agregar a la bolsa + Comprar ahora */}
+            <div className="mt-6 space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="inline-flex items-center justify-between rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-2 py-1 sm:w-32">
+                  <button
+                    type="button"
+                    disabled={quantity <= 1}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Disminuir cantidad"
+                    className="rounded-full p-2 text-[#2D2D2D]/70 hover:text-[#2D2D2D] disabled:opacity-35"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="text-sm font-medium text-[#2D2D2D]">{quantity}</span>
+                  <button
+                    type="button"
+                    disabled={quantity >= maxQty}
+                    onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                    aria-label="Aumentar cantidad"
+                    className="rounded-full p-2 text-[#2D2D2D]/70 hover:text-[#2D2D2D] disabled:opacity-35"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  disabled={quantity <= 1}
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Disminuir cantidad"
-                  className="rounded-full p-2 text-[#2D2D2D]/70 hover:text-[#2D2D2D] disabled:opacity-35"
+                  disabled={isOutOfStock}
+                  onClick={handleAddToBag}
+                  className={`flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-medium tracking-wide transition-all ${
+                    addedFeedback
+                      ? 'bg-[#9CAF88] text-[#2D2D2D]'
+                      : 'bg-[#2D2D2D] text-[#FAF9F6] hover:bg-[#2D2D2D]/90'
+                  } disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/40`}
                 >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <span className="text-sm font-medium text-[#2D2D2D]">{quantity}</span>
-                <button
-                  type="button"
-                  disabled={quantity >= maxQty}
-                  onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
-                  aria-label="Aumentar cantidad"
-                  className="rounded-full p-2 text-[#2D2D2D]/70 hover:text-[#2D2D2D] disabled:opacity-35"
-                >
-                  <Plus className="h-3.5 w-3.5" />
+                  {addedFeedback ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Agregado a tu bolsa
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="h-4 w-4" />
+                      {isOutOfStock ? 'Sin stock disponible' : 'Agregar a la bolsa'}
+                    </>
+                  )}
                 </button>
               </div>
 
-              <button
-                type="button"
-                disabled={isOutOfStock}
-                onClick={handleAddToBag}
-                className={`flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-medium tracking-wide transition-all ${
-                  addedFeedback
-                    ? 'bg-[#9CAF88] text-[#2D2D2D]'
-                    : 'bg-[#2D2D2D] text-[#FAF9F6] hover:bg-[#2D2D2D]/90'
-                } disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/40`}
-              >
-                {addedFeedback ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    Agregado a tu bolsa
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="h-4 w-4" />
-                    {isOutOfStock ? 'Sin stock disponible' : 'Agregar a la bolsa'}
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={isOutOfStock}
+                  onClick={handleBuyNow}
+                  className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full border border-[#2D2D2D] bg-[#FAF9F6] px-6 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Comprar ahora
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(product)}
+                  aria-label={favorited ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                  title={favorited ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                  className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    favorited
+                      ? 'border-rose-200 bg-rose-50 text-rose-500'
+                      : 'border-[#E5E5E0] bg-white text-[#2D2D2D]/70 hover:border-[#2D2D2D] hover:text-[#2D2D2D]'
+                  }`}
+                >
+                  <Heart className={`h-4 w-4 ${favorited ? 'fill-rose-500' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  title="Copiar enlace"
+                  className="inline-flex h-[46px] items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 text-xs font-medium text-[#2D2D2D]/75 transition-colors hover:border-[#2D2D2D] hover:text-[#2D2D2D]"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#9CAF88]" />
+                      Enlace copiado
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3.5 w-3.5" />
+                      Copiar
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  title="Compartir por WhatsApp"
+                  className="inline-flex h-[46px] items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 text-xs font-medium text-[#2D2D2D]/75 transition-colors hover:border-[#9CAF88] hover:text-[#2D2D2D]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-[#9CAF88]" />
+                  WhatsApp
+                </button>
+              </div>
+            </div>
+
+            {/* Barra de confianza de pago dinámica */}
+            <div className="mt-5 rounded-2xl border border-[#E5E5E0]/80 bg-[#FAF9F6] p-4">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#2D2D2D]">
+                <ShieldCheck className="h-4 w-4 text-[#9CAF88]" />
+                <span>Pago seguro y envío asegurado</span>
+                <span className="text-[#2D2D2D]/45">•</span>
+                <span className="text-[#2D2D2D]/70">
+                  Envío gratis desde {formatPrice(freeShippingThreshold)}
+                </span>
+              </div>
+              {enabledPaymentMethods.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {enabledPaymentMethods.map((pm) => (
+                    <span
+                      key={pm.id}
+                      className="rounded-full border border-[#E5E5E0] bg-white px-2.5 py-0.5 text-[11px] text-[#2D2D2D]/75"
+                    >
+                      {pm.label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Acordeones de Composición/Cuidados y Envío/Cambios */}
@@ -499,7 +620,11 @@ export default function ProductDetailPage() {
         </section>
       )}
 
-      <SizeGuideModal isOpen={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
+      <SizeGuideModal
+        isOpen={sizeGuideOpen}
+        onClose={() => setSizeGuideOpen(false)}
+        category={product.category}
+      />
     </div>
   );
 }

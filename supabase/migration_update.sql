@@ -418,10 +418,32 @@ CREATE TABLE IF NOT EXISTS public.user_payment_methods (
 CREATE INDEX IF NOT EXISTS idx_user_payment_methods_user_id
   ON public.user_payment_methods (user_id, is_default DESC, created_at DESC);
 
+-- 6D. Configuración global de la tienda y métodos de pago (store_settings)
+CREATE TABLE IF NOT EXISTS public.store_settings (
+  key text PRIMARY KEY DEFAULT 'general',
+  payment_methods jsonb NOT NULL DEFAULT '[
+    {"id":"wompi","label":"Wompi","enabled":true,"description":"Tarjetas, PSE, Nequi y Bancolombia"},
+    {"id":"mercadopago","label":"Mercado Pago","enabled":true,"description":"Pagos con tarjeta o saldo Mercado Pago"},
+    {"id":"pse","label":"PSE","enabled":true,"description":"Débito directo desde tu banco en Colombia"},
+    {"id":"nequi","label":"Nequi","enabled":true,"description":"Pago rápido desde tu cuenta Nequi"},
+    {"id":"daviplata","label":"Daviplata","enabled":true,"description":"Pago desde tu celular con Daviplata"},
+    {"id":"cards","label":"Tarjetas Débito / Crédito","enabled":true,"description":"Visa, Mastercard y American Express"},
+    {"id":"cash_on_delivery","label":"Pago contra entrega","enabled":false,"description":"Paga en efectivo al recibir tu pedido"},
+    {"id":"bank_transfer","label":"Transferencia bancaria","enabled":false,"description":"Transferencia directa con comprobante"}
+  ]'::jsonb,
+  free_shipping_threshold numeric(12, 2) NOT NULL DEFAULT 150000 CHECK (free_shipping_threshold >= 0),
+  whatsapp_number text DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.store_settings (key)
+VALUES ('general')
+ON CONFLICT (key) DO NOTHING;
+
 -- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.products, public.product_reviews TO anon, authenticated;
-GRANT INSERT, UPDATE, DELETE ON public.products TO authenticated;
+GRANT SELECT ON public.products, public.product_reviews, public.store_settings TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings TO authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, UPDATE ON public.orders TO authenticated;
 GRANT SELECT ON public.order_items TO authenticated;
@@ -436,6 +458,7 @@ ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_payment_methods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.store_settings ENABLE ROW LEVEL SECURITY;
 
 -- PROFILES
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
@@ -588,6 +611,32 @@ CREATE POLICY "Users manage own payment methods delete"
   ON public.user_payment_methods FOR DELETE
   TO authenticated
   USING ((SELECT auth.uid()) = user_id);
+
+-- STORE_SETTINGS (lectura pública; escritura estrictamente solo admin)
+DROP POLICY IF EXISTS "Anyone can read store settings" ON public.store_settings;
+CREATE POLICY "Anyone can read store settings"
+  ON public.store_settings FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins can insert store settings" ON public.store_settings;
+CREATE POLICY "Admins can insert store settings"
+  ON public.store_settings FOR INSERT
+  TO authenticated
+  WITH CHECK (private.is_admin());
+
+DROP POLICY IF EXISTS "Admins can update store settings" ON public.store_settings;
+CREATE POLICY "Admins can update store settings"
+  ON public.store_settings FOR UPDATE
+  TO authenticated
+  USING (private.is_admin())
+  WITH CHECK (private.is_admin());
+
+DROP POLICY IF EXISTS "Admins can delete store settings" ON public.store_settings;
+CREATE POLICY "Admins can delete store settings"
+  ON public.store_settings FOR DELETE
+  TO authenticated
+  USING (private.is_admin());
 
 -- 8. Storage: Bucket 'product-images' (límite 5 MB y MIME seguros)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

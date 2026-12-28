@@ -43,7 +43,10 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - `src/services/orderService.js` — Creación de órdenes vía RPC `create_order`, historial y actualización de estado.
 - `src/services/paymentService.js` — Pasarela desacoplada (`mock`, `wompi`, `mercadopago`, `stripe`).
 - `src/pages/CatalogPage.jsx` — Hero editorial dividido, buscador, filtros sincronizados con URL y grid con `ProductCard` estilizado.
-- `src/pages/ProductDetailPage.jsx` — Vista dedicada (`/producto/:id` y `/prenda/:id`) con galería 3:4, guía de tallas (`SizeGuideModal`), acordeones de cuidados/envíos, prendas relacionadas y reseñas (`ProductReviews`).
+- `src/context/StoreSettingsContext.jsx` — Hook `useStoreSettings()` que carga y persiste `public.store_settings` (métodos de pago globales activos, `free_shipping_threshold`, `whatsapp_number`) con fallback en `localStorage`.
+- `src/context/WishlistContext.jsx` — Lista de deseos (favoritos) persistida en `localStorage`, accesible desde tarjetas, detalle de prenda y `/cuenta?section=favoritos`.
+- `src/components/SizeGuideModal.jsx` — Guía de tallas dinámica estándar Colombia (detecta categoría: Superior/Vestidos con equivalencia CO, Pantalones, Zapatos CO/EU/cm, Joyería/Accesorios + guía *"¿Cómo medirte?"*).
+- `src/pages/ProductDetailPage.jsx` — Soporta `/producto/:id` y `/producto/:slug`, botón *Comprar ahora*, favoritos, compartir (copiar enlace + WhatsApp) y barra de confianza de pago dinámica.
 - `src/services/accountService.js` — Perfil extendido, libreta de direcciones (`user_addresses`), métodos de pago seguros (`user_payment_methods`) y cambio de contraseña.
 - `src/components/SearchAutocomplete.jsx` — Buscador con autocompletado sin tildes, etiquetas (`tags`) e historial en `localStorage`.
 - `src/pages/CartPage.jsx` — Carrito completo (`/carrito`) con cambio de talla/cantidad, *Guardar para después*, cupones (`BIENVENIDA10`, `NUBE15`) y recomendaciones.
@@ -66,7 +69,8 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Optimización Desktop (`max-w-[1440px]`, grid 4 columnas en `xl`, Hero 6/6) y Mobile-first (menú hamburguesa en drawer, categorías con scroll horizontal suave, botones táctiles `>= 44px`, tablas `overflow-x-auto` y `overflow-x-hidden` global)
 - [x] Buscador inteligente con `tags` (índice GIN), autocompletado, chips populares e historial en `localStorage`
 - [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
-- [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`) y seguridad/preferencias
+- [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
+- [x] Configuración global de pagos (`public.store_settings` con RLS admin), pestaña *Configuración / Pagos* en `/admin`, guía de tallas dinámica CO y acciones de producto (*Comprar ahora*, favoritos, compartir WhatsApp/enlace y slugs amigables)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

@@ -27,6 +27,7 @@ export const HERO_EDITORIAL_IMAGE =
 export const MOCK_PRODUCTS = [
   {
     id: '11111111-1111-1111-1111-111111111101',
+    slug: 'camisa-lino-organico-brisa',
     name: 'Camisa Lino Orgánico Brisa',
     description:
       'Camisa esencial de corte relajado en fibras ligeras de lino y algodón orgánico. Tono neutro atemporal y caída natural.',
@@ -49,6 +50,7 @@ export const MOCK_PRODUCTS = [
   },
   {
     id: '11111111-1111-1111-1111-111111111102',
+    slug: 'pantalon-chino-corte-limpio-arena',
     name: 'Pantalón Chino Corte Limpio Arena',
     description:
       'Pantalón de silueta limpia en gabardina de algodón peinado tono arena. Versátil, cómodo y con caída estructurada.',
@@ -70,6 +72,7 @@ export const MOCK_PRODUCTS = [
   },
   {
     id: '11111111-1111-1111-1111-111111111103',
+    slug: 'sueter-algodon-minimal-crema',
     name: 'Suéter Algodón Minimal Crema',
     description:
       'Prenda de cuello redondo en algodón peinado suave al tacto con terminaciones limpias y tono crema cálido.',
@@ -92,6 +95,7 @@ export const MOCK_PRODUCTS = [
   },
   {
     id: '11111111-1111-1111-1111-111111111104',
+    slug: 'abrigo-solapa-minimalista-arena',
     name: 'Abrigo Solapa Minimalista Arena',
     description:
       'Abrigo estructurado de entretiempo con cinturón anudable y solapa amplia en tono arena tostada.',
@@ -113,6 +117,7 @@ export const MOCK_PRODUCTS = [
   },
   {
     id: '11111111-1111-1111-1111-111111111105',
+    slug: 'vestido-ligero-algodon-oliva-crema',
     name: 'Vestido Ligero Algodón Oliva & Crema',
     description:
       'Diseño ligero y respirable de líneas limpias, pensado para días cálidos con caída fluida y detalles botánicos neutros.',
@@ -134,6 +139,7 @@ export const MOCK_PRODUCTS = [
   },
   {
     id: '11111111-1111-1111-1111-111111111106',
+    slug: 'bolso-tote-estructurado-lienzo',
     name: 'Bolso Tote Estructurado Lienzo',
     description:
       'Tote bag minimalista en lona gruesa tono arena natural con asas reforzadas y formato ideal para el uso diario.',

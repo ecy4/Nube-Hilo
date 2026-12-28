@@ -2,6 +2,8 @@ import {
   AlertCircle,
   AlertTriangle,
   BarChart3,
+  CheckCircle2,
+  CreditCard,
   DollarSign,
   Edit3,
   Eye,
@@ -9,6 +11,7 @@ import {
   MapPin,
   Package,
   Plus,
+  Settings,
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import ProductFormModal from '../components/admin/ProductFormModal';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { getAllOrders, updateOrderStatus } from '../services/orderService';
 import {
   createProduct,
@@ -31,7 +35,20 @@ const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 
 export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab = ['overview', 'products', 'orders'].includes(tabParam) ? tabParam : 'overview';
+  const tab = ['overview', 'products', 'orders', 'settings'].includes(tabParam)
+    ? tabParam
+    : 'overview';
+
+  const { settings, saveStoreSettings } = useStoreSettings();
+  const [draftMethods, setDraftMethods] = useState(settings.payment_methods || []);
+  const [draftFreeShipping, setDraftFreeShipping] = useState(
+    settings.free_shipping_threshold ?? 150000
+  );
+  const [draftWhatsapp, setDraftWhatsapp] = useState(settings.whatsapp_number || '');
+  const [customMethodLabel, setCustomMethodLabel] = useState('');
+  const [customMethodDesc, setCustomMethodDesc] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsFeedback, setSettingsFeedback] = useState('');
 
   function setTab(nextTab) {
     if (nextTab === 'overview') {
@@ -165,6 +182,62 @@ export default function AdminDashboard() {
     }
   }
 
+  function handleTogglePaymentMethod(id) {
+    setDraftMethods((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m))
+    );
+  }
+
+  function handleAddCustomMethod(e) {
+    e.preventDefault();
+    const label = customMethodLabel.trim();
+    if (!label) return;
+    const id = label
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_');
+
+    if (draftMethods.some((m) => m.id === id)) return;
+    setDraftMethods((prev) => [
+      ...prev,
+      {
+        id,
+        label,
+        enabled: true,
+        description: customMethodDesc.trim() || 'Método de pago personalizado',
+        custom: true,
+      },
+    ]);
+    setCustomMethodLabel('');
+    setCustomMethodDesc('');
+  }
+
+  function handleRemoveCustomMethod(id) {
+    setDraftMethods((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  async function handleSaveGlobalSettings(e) {
+    e.preventDefault();
+    setActionError('');
+    setSettingsFeedback('');
+    setSavingSettings(true);
+    try {
+      await saveStoreSettings({
+        payment_methods: draftMethods,
+        free_shipping_threshold: Number(draftFreeShipping) || 0,
+        whatsapp_number: draftWhatsapp,
+      });
+      setSettingsFeedback('Configuración global guardada y aplicada a toda la tienda.');
+    } catch (err) {
+      setActionError(
+        getFriendlyErrorMessage(err, 'No pudimos guardar la configuración en Supabase.')
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
       {/* Header */}
@@ -183,6 +256,7 @@ export default function AdminDashboard() {
             { id: 'overview', label: 'Resumen', icon: BarChart3 },
             { id: 'products', label: 'Prendas', icon: ShoppingBag },
             { id: 'orders', label: 'Pedidos', icon: Package },
+            { id: 'settings', label: 'Configuración / Pagos', icon: Settings },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -522,6 +596,158 @@ export default function AdminDashboard() {
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {/* TAB: CONFIGURACIÓN / PAGOS */}
+          {tab === 'settings' && (
+            <div className="mt-8 space-y-6">
+              {settingsFeedback && (
+                <div className="flex items-center gap-2 rounded-2xl border border-[#9CAF88] bg-[#9CAF88]/20 px-4 py-3 text-xs text-[#2D2D2D]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{settingsFeedback}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveGlobalSettings} className="space-y-6">
+                {/* Métodos de pago activos */}
+                <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
+                  <div className="flex items-center gap-2 border-b border-[#E5E5E0] pb-4">
+                    <CreditCard className="h-5 w-5 text-[#9CAF88]" />
+                    <div>
+                      <h2 className="text-base font-semibold text-[#2D2D2D]">
+                        Métodos de Pago Globales
+                      </h2>
+                      <p className="text-xs text-[#2D2D2D]/60">
+                        Activa o desactiva qué opciones aparecen en el Checkout, el Footer y la
+                        Página de Producto.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {draftMethods.map((method) => (
+                      <div
+                        key={method.id}
+                        className={`flex items-start justify-between gap-3 rounded-2xl border p-4 transition-all ${
+                          method.enabled
+                            ? 'border-[#2D2D2D] bg-[#FAF9F6]'
+                            : 'border-[#E5E5E0] bg-white opacity-75'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#2D2D2D]">{method.label}</p>
+                          <p className="mt-0.5 text-xs text-[#2D2D2D]/60">{method.description}</p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={method.enabled}
+                            onClick={() => handleTogglePaymentMethod(method.id)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              method.enabled ? 'bg-[#9CAF88]' : 'bg-[#E5E5E0]'
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                method.enabled ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                          {method.custom && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCustomMethod(method.id)}
+                              title="Eliminar método personalizado"
+                              className="text-[#2D2D2D]/40 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Ajustes generales */}
+                <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
+                  <h2 className="text-base font-semibold text-[#2D2D2D]">
+                    Ajustes Generales de Tienda
+                  </h2>
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                        Monto mínimo para envío gratis (COP)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={5000}
+                        value={draftFreeShipping}
+                        onChange={(e) => setDraftFreeShipping(e.target.value)}
+                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                        Número WhatsApp de soporte (ej. 573001234567)
+                      </label>
+                      <input
+                        type="text"
+                        value={draftWhatsapp}
+                        onChange={(e) => setDraftWhatsapp(e.target.value)}
+                        placeholder="573001234567"
+                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="min-h-[44px] rounded-full bg-[#2D2D2D] px-6 py-2.5 text-xs font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90 disabled:opacity-50"
+                    >
+                      {savingSettings ? 'Guardando...' : 'Guardar cambios'}
+                    </button>
+                  </div>
+                </section>
+              </form>
+
+              {/* Agregar método personalizado */}
+              <form
+                onSubmit={handleAddCustomMethod}
+                className="rounded-3xl border border-[#E5E5E0] bg-white p-6"
+              >
+                <h3 className="text-sm font-semibold text-[#2D2D2D]">
+                  Agregar método de pago personalizado
+                </h3>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    required
+                    value={customMethodLabel}
+                    onChange={(e) => setCustomMethodLabel(e.target.value)}
+                    placeholder="Nombre (ej. Addi / Sistecrédito)"
+                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                  />
+                  <input
+                    value={customMethodDesc}
+                    onChange={(e) => setCustomMethodDesc(e.target.value)}
+                    placeholder="Descripción breve"
+                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#2D2D2D] bg-white px-4 text-xs font-medium text-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Añadir a la lista
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </>

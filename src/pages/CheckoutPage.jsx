@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { getUserAddresses, getUserPaymentMethods } from '../services/accountService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
@@ -22,12 +23,14 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user, profile } = useAuth();
   const { items, subtotal, discountAmount, appliedCoupon, shippingCost, total, clearCart } = useCart();
+  const { enabledPaymentMethods } = useStoreSettings();
   const paymentConfig = getPaymentConfig();
 
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [savedPayments, setSavedPayments] = useState([]);
   const [selectedPaymentId, setSelectedPaymentId] = useState('');
+  const [chosenStoreMethod, setChosenStoreMethod] = useState('');
 
   const [form, setForm] = useState({
     customerName: profile?.full_name || '',
@@ -129,11 +132,13 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // Paso 1: Crear orden en servidor (recalcula precios reales y bloquea stock, estado inicial 'pending')
+      const activeGatewayId =
+        chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider;
       const order = await createOrder({
         customerName: form.customerName,
         customerEmail: form.customerEmail || user.email,
         shippingAddress: form,
-        paymentProvider: paymentConfig.provider,
+        paymentProvider: activeGatewayId,
         paymentReference: `INIT-${Date.now()}`,
         items,
       });
@@ -492,6 +497,37 @@ export default function CheckoutPage() {
                             ? `${pm.brand || 'Tarjeta'} •••• ${pm.last4}`
                             : `${pm.type.toUpperCase()} • ${pm.phone_account}`}
                         </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Métodos de pago habilitados desde Panel Admin */}
+            {enabledPaymentMethods.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-medium text-[#2D2D2D]/70">
+                  Elige tu medio de pago disponible:
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {enabledPaymentMethods.map((method, idx) => {
+                    const isSelected = chosenStoreMethod
+                      ? chosenStoreMethod === method.id
+                      : idx === 0;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setChosenStoreMethod(method.id)}
+                        className={`rounded-2xl border p-3.5 text-left transition-all ${
+                          isSelected
+                            ? 'border-[#2D2D2D] bg-[#FAF9F6]'
+                            : 'border-[#E5E5E0] bg-white hover:border-[#D4C5B9]'
+                        }`}
+                      >
+                        <p className="text-sm font-medium text-[#2D2D2D]">{method.label}</p>
+                        <p className="mt-0.5 text-xs text-[#2D2D2D]/60">{method.description}</p>
                       </button>
                     );
                   })}

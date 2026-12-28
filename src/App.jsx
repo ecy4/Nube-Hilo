@@ -5,6 +5,8 @@ import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { StoreSettingsProvider } from './context/StoreSettingsContext';
+import { WishlistProvider } from './context/WishlistContext';
 import AccountPage from './pages/AccountPage';
 import AdminDashboard from './pages/AdminDashboard';
 import AuthPage from './pages/AuthPage';
@@ -19,8 +21,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <CartProvider>
-          <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF9F6] text-[#2D2D2D]">
+        <StoreSettingsProvider>
+          <WishlistProvider>
+            <CartProvider>
+              <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#FAF9F6] text-[#2D2D2D]">
             <Navbar />
             <CartDrawer />
 
@@ -80,6 +84,8 @@ export default function App() {
             <Footer />
           </div>
         </CartProvider>
+          </WishlistProvider>
+        </StoreSettingsProvider>
       </AuthProvider>
     </BrowserRouter>
   );

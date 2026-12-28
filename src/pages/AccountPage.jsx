@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   CreditCard,
   Edit3,
+  Heart,
   Lock,
   LogOut,
   MapPin,
@@ -17,6 +18,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
+import { useWishlist } from '../context/WishlistContext';
+import { formatPrice } from '../utils/formatters';
+import { sanitizeImageUrl } from '../utils/security';
 import {
   deleteUserAddress,
   deleteUserPaymentMethod,
@@ -35,6 +39,7 @@ const SECTIONS = [
   { id: 'perfil', label: 'Mi Perfil', icon: User },
   { id: 'direcciones', label: 'Mis Direcciones', icon: MapPin },
   { id: 'pagos', label: 'Métodos de Pago', icon: CreditCard },
+  { id: 'favoritos', label: 'Favoritos', icon: Heart },
   { id: 'seguridad', label: 'Seguridad y Preferencias', icon: Lock },
 ];
 
@@ -55,6 +60,7 @@ const EMPTY_ADDRESS = {
 
 export default function AccountPage() {
   const { user, profile, refreshProfile, signOut } = useAuth();
+  const { wishlist, removeFavorite } = useWishlist();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -939,7 +945,92 @@ export default function AccountPage() {
             </section>
           )}
 
-          {/* 4. SEGURIDAD Y PREFERENCIAS */}
+          {/* 4. FAVORITOS */}
+          {activeSection === 'favoritos' && (
+            <section className="space-y-5">
+              <div className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
+                <h2 className="text-lg font-semibold text-[#2D2D2D]">
+                  Mis Favoritos ({wishlist.length})
+                </h2>
+                <p className="mt-1 text-xs text-[#2D2D2D]/60">
+                  Prendas que guardaste con el corazón para revisar o comprar después.
+                </p>
+              </div>
+
+              {wishlist.length === 0 ? (
+                <div className="rounded-3xl border border-[#E5E5E0] bg-white p-12 text-center">
+                  <Heart className="mx-auto h-8 w-8 text-[#D4C5B9]" />
+                  <p className="mt-3 text-sm font-medium text-[#2D2D2D]">
+                    Tu lista de favoritos está vacía
+                  </p>
+                  <Link
+                    to="/"
+                    className="mt-4 inline-flex min-h-[42px] items-center rounded-full bg-[#2D2D2D] px-5 text-xs font-medium text-[#FAF9F6]"
+                  >
+                    Explorar prendas
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {wishlist.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-col overflow-hidden rounded-3xl border border-[#E5E5E0] bg-white"
+                    >
+                      <Link
+                        to={`/producto/${item.slug || item.id}`}
+                        className="aspect-[4/5] overflow-hidden bg-[#FAF9F6]"
+                      >
+                        <img
+                          src={sanitizeImageUrl(
+                            item.image,
+                            'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=400&q=75'
+                          )}
+                          alt={item.name}
+                          className="h-full w-full object-cover object-center transition-transform duration-500 hover:scale-105"
+                        />
+                      </Link>
+                      <div className="flex flex-1 flex-col justify-between p-4">
+                        <div>
+                          <p className="text-[11px] uppercase tracking-wider text-[#2D2D2D]/50">
+                            {item.category}
+                          </p>
+                          <Link
+                            to={`/producto/${item.slug || item.id}`}
+                            className="mt-0.5 block text-sm font-medium text-[#2D2D2D] hover:underline"
+                          >
+                            {item.name}
+                          </Link>
+                          <p className="mt-1 text-sm font-semibold text-[#2D2D2D]">
+                            {formatPrice(item.price)}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2">
+                          <Link
+                            to={`/producto/${item.slug || item.id}`}
+                            className="flex min-h-[40px] flex-1 items-center justify-center rounded-full bg-[#2D2D2D] text-xs font-medium text-[#FAF9F6]"
+                          >
+                            Ver prenda
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => removeFavorite(item.id)}
+                            title="Quitar de favoritos"
+                            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E5E0] text-[#2D2D2D]/60 hover:border-red-200 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 5. SEGURIDAD Y PREFERENCIAS */}
           {activeSection === 'seguridad' && (
             <div className="space-y-6">
               <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6 sm:p-8">

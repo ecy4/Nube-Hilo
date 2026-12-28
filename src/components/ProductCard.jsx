@@ -1,15 +1,18 @@
-import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const { isFavorite, toggleFavorite } = useWishlist();
   const navigate = useNavigate();
 
-  const detailPath = `/producto/${product.id}`;
+  const detailPath = `/producto/${product.slug || product.id}`;
+  const favorited = isFavorite(product.id);
 
   const rawImages = Array.isArray(product.images)
     ? product.images.map((url) => sanitizeImageUrl(url)).filter(Boolean)
@@ -73,6 +76,22 @@ export default function ProductCard({ product }) {
         <span className="absolute left-3.5 top-3.5 rounded-full border border-white/50 bg-white/85 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#2D2D2D]/80 backdrop-blur-md">
           {product.category}
         </span>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleFavorite(product);
+          }}
+          aria-label={favorited ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+          className={`absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition-all ${
+            favorited
+              ? 'border-rose-200 bg-rose-50/95 text-rose-500'
+              : 'border-white/50 bg-white/85 text-[#2D2D2D]/70 hover:bg-white hover:text-[#2D2D2D]'
+          }`}
+        >
+          <Heart className={`h-4 w-4 ${favorited ? 'fill-rose-500' : ''}`} />
+        </button>
 
         {images.length > 1 && (
           <>
