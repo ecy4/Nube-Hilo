@@ -1,7 +1,8 @@
 import { ArrowDownRight, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
+import { useAuth } from '../context/AuthContext';
 import { HERO_EDITORIAL_IMAGE, PRODUCT_CATEGORIES } from '../data/mockProducts';
 import { getProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
@@ -9,6 +10,7 @@ import { formatPrice } from '../utils/formatters';
 const DEFAULT_MAX_PRICE = 350000;
 
 export default function CatalogPage({ autoFocusSearch = false }) {
+  const { isAdmin } = useAuth();
   const [products, setProducts] = useState([]);
   const [source, setSource] = useState('supabase');
   const [loading, setLoading] = useState(true);
@@ -197,10 +199,35 @@ export default function CatalogPage({ autoFocusSearch = false }) {
         </div>
       </section>
 
-      {source === 'mock' && (
+      {source === 'unconfigured' && (
         <div className="mt-6 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
           Mostrando catálogo editorial de demostración. Configura tu archivo <code>.env</code> y
           ejecuta <code>supabase/schema.sql</code> para conectar tu inventario real de Supabase.
+        </div>
+      )}
+
+      {source === 'empty' && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
+          <span>
+            Supabase está conectado correctamente, pero tu tabla <code>products</code> aún está
+            vacía. Mostrando prendas de demostración hasta que cargues tu inventario real.
+          </span>
+          {isAdmin && (
+            <Link
+              to="/admin?tab=products"
+              className="rounded-full bg-[#2D2D2D] px-3.5 py-1.5 text-[11px] font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90"
+            >
+              Agregar prendas
+            </Link>
+          )}
+        </div>
+      )}
+
+      {source === 'error' && (
+        <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          No pudimos consultar la tabla <code>products</code> en Supabase. Verifica que hayas
+          ejecutado <code>supabase/migration_update.sql</code> y las políticas RLS. Mostrando
+          catálogo de respaldo.
         </div>
       )}
 

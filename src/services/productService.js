@@ -20,7 +20,7 @@ function sanitizeProductPayload(payload) {
 
 export async function getProducts({ includeInactive = false } = {}) {
   if (!isSupabaseConfigured || !supabase) {
-    return { data: MOCK_PRODUCTS, source: 'mock' };
+    return { data: MOCK_PRODUCTS, source: 'unconfigured' };
   }
 
   let query = supabase
@@ -34,13 +34,13 @@ export async function getProducts({ includeInactive = false } = {}) {
 
   const { data, error } = await query;
   if (error) {
-    return { data: MOCK_PRODUCTS, source: 'mock', error };
+    return { data: MOCK_PRODUCTS, source: 'error', error };
   }
 
   if (!data || data.length === 0) {
     return {
       data: includeInactive ? [] : MOCK_PRODUCTS,
-      source: includeInactive ? 'supabase' : 'mock',
+      source: includeInactive ? 'supabase' : 'empty',
     };
   }
 
