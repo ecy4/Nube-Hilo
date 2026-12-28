@@ -1,7 +1,9 @@
 import {
   AlertCircle,
+  ArrowDownUp,
   CheckCircle2,
   ClipboardList,
+  History,
   MapPin,
   MessageCircle,
   Package,
@@ -23,11 +25,18 @@ import {
 } from '../../utils/formatters';
 import { getFriendlyErrorMessage, sanitizeImageUrl } from '../../utils/security';
 
-const FILTER_TABS = [
-  { id: 'all', label: 'Todos' },
+const ACTIVE_STATUSES = new Set(['pending', 'preparing', 'shipped']);
+const HISTORY_STATUSES = new Set(['delivered', 'cancelled']);
+
+const ACTIVE_FILTER_TABS = [
+  { id: 'all', label: 'Todos activos' },
   { id: 'pending', label: 'Pendientes' },
   { id: 'preparing', label: 'En preparación' },
   { id: 'shipped', label: 'En camino' },
+];
+
+const HISTORY_FILTER_TABS = [
+  { id: 'all', label: 'Todos' },
   { id: 'delivered', label: 'Entregados' },
   { id: 'cancelled', label: 'Cancelados' },
 ];
@@ -54,7 +63,9 @@ function formatPaymentProviderLabel(raw) {
 }
 
 export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
+  const [viewMode, setViewMode] = useState('active'); // 'active' | 'history'
   const [statusFilter, setStatusFilter] = useState('all');
+  const [activeSortOrder, setActiveSortOrder] = useState('oldest'); // 'oldest' | 'newest'
   const [search, setSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
 
@@ -66,10 +77,11 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  // Contadores reales por estado
+  // Contadores reales por vista y por estado
   const counts = useMemo(() => {
     const map = {
-      all: orders.length,
+      active: 0,
+      history: 0,
       pending: 0,
       preparing: 0,
       shipped: 0,
@@ -79,14 +91,19 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
     orders.forEach((o) => {
       const k = normalizeOrderStatus(o.status);
       if (map[k] !== undefined) map[k] += 1;
+      if (ACTIVE_STATUSES.has(k)) map.active += 1;
+      if (HISTORY_STATUSES.has(k)) map.history += 1;
     });
     return map;
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return orders.filter((order) => {
+    const allowedSet = viewMode === 'active' ? ACTIVE_STATUSES : HISTORY_STATUSES;
+
+    const list = orders.filter((order) => {
       const normalized = normalizeOrderStatus(order.status);
+      if (!allowedSet.has(normalized)) return false;
       if (statusFilter !== 'all' && normalized !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -95,7 +112,39 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
         String(order.contact_phone || '').toLowerCase().includes(q)
       );
     });
-  }, [orders, statusFilter, search]);
+
+    return [...list].sort((a, b) => {
+      const timeA = new Date(a.created_at || 0).getTime();
+      const timeB = new Date(b.created_at || 0).getTime();
+      if (viewMode === 'active') {
+        return activeSortOrder === 'oldest' ? timeA - timeB : timeB - timeA;
+      }
+      return timeB - timeA;
+    });
+  }, [orders, viewMode, statusFilter, activeSortOrder, search]);
+
+  function handleSwitchView(nextView) {
+    setViewMode(nextView);
+    setStatusFilter('all');
+    setFeedback({ type: '', text: '' });
+  }
+
+  function buildTransitionMessage(orderNumber, prevStatus, nextStatus) {
+    const wasActive = ACTIVE_STATUSES.has(prevStatus);
+    const isNowHistory = HISTORY_STATUSES.has(nextStatus);
+    const nextLabel = getOrderStatusMeta(nextStatus).label;
+
+    if (wasActive && nextStatus === 'delivered') {
+      return `Pedido ${orderNumber} movido a Entregados e Historial.`;
+    }
+    if (wasActive && nextStatus === 'cancelled') {
+      return `Pedido ${orderNumber} cancelado y movido a Entregados e Historial.`;
+    }
+    if (!wasActive && !isNowHistory) {
+      return `Pedido ${orderNumber} reactivado ("${nextLabel}") y movido a Por entregar.`;
+    }
+    return `Pedido ${orderNumber} actualizado a "${nextLabel}".`;
+  }
 
   function openPreparationDrawer(order) {
     setSelectedOrder(order);
@@ -107,8 +156,10 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   }
 
   async function handleQuickStatusChange(order, nextStatus) {
+    const prevStatus = normalizeOrderStatus(order.status);
     if (
       nextStatus === 'cancelled' &&
+      prevStatus !== 'cancelled' &&
       !window.confirm(`¿Seguro que deseas cancelar el pedido ${order.order_number}?`)
     ) {
       return;
@@ -121,6 +172,14 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
         setSelectedOrder(updated);
         setDraftStatus(normalizeOrderStatus(updated.status));
       }
+      setFeedback({
+        type: 'success',
+        text: buildTransitionMessage(
+          updated.order_number,
+          prevStatus,
+          normalizeOrderStatus(updated.status)
+        ),
+      });
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -132,9 +191,10 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   async function handleSaveDrawerChanges(e) {
     e.preventDefault();
     if (!selectedOrder) return;
+    const prevStatus = normalizeOrderStatus(selectedOrder.status);
     if (
       draftStatus === 'cancelled' &&
-      normalizeOrderStatus(selectedOrder.status) !== 'cancelled' &&
+      prevStatus !== 'cancelled' &&
       !window.confirm(`¿Confirmas cancelar el pedido ${selectedOrder.order_number}?`)
     ) {
       return;
@@ -148,11 +208,12 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
         trackingNumber: draftTracking,
         adminNotes: draftNotes,
       });
+      const updatedStatus = normalizeOrderStatus(updated.status);
       onOrderUpdated(updated);
       setSelectedOrder(updated);
       setFeedback({
         type: 'success',
-        text: `Pedido ${updated.order_number} actualizado a "${getOrderStatusMeta(updated.status).label}".`,
+        text: buildTransitionMessage(updated.order_number, prevStatus, updatedStatus),
       });
     } catch (err) {
       setFeedback({
@@ -179,47 +240,119 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
     );
   }
 
+  const subTabs = viewMode === 'active' ? ACTIVE_FILTER_TABS : HISTORY_FILTER_TABS;
+
   return (
     <div className="mt-8 space-y-5">
-      {/* Filtros rápidos + Buscador */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-wrap lg:overflow-visible lg:pb-0">
-          {FILTER_TABS.map((t) => {
-            const active = statusFilter === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setStatusFilter(t.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#2D2D2D] text-[#FAF9F6]'
-                    : 'border border-[#E5E5E0] bg-white text-[#2D2D2D]/80 hover:border-[#D4C5B9]'
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                    active ? 'bg-white/20 text-white' : 'bg-[#FAF9F6] text-[#2D2D2D]/70'
-                  }`}
-                >
-                  {counts[t.id]}
-                </span>
-              </button>
-            );
-          })}
+      {/* 2 vistas principales: Por entregar vs Entregados e Historial */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid w-full grid-cols-2 rounded-2xl border border-[#E5E5E0] bg-white p-1 sm:inline-flex sm:w-auto">
+          <button
+            type="button"
+            onClick={() => handleSwitchView('active')}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
+              viewMode === 'active'
+                ? 'bg-[#2D2D2D] text-[#FAF9F6] shadow-xs'
+                : 'text-[#2D2D2D]/75 hover:text-[#2D2D2D]'
+            }`}
+          >
+            <Truck className="h-3.5 w-3.5 shrink-0" />
+            <span>Por entregar</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                viewMode === 'active'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#FAF9F6] text-[#2D2D2D]/70'
+              }`}
+            >
+              {counts.active}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSwitchView('history')}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition-colors ${
+              viewMode === 'history'
+                ? 'bg-[#2D2D2D] text-[#FAF9F6] shadow-xs'
+                : 'text-[#2D2D2D]/75 hover:text-[#2D2D2D]'
+            }`}
+          >
+            <History className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Entregados e Historial</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                viewMode === 'history'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#FAF9F6] text-[#2D2D2D]/70'
+              }`}
+            >
+              {counts.history}
+            </span>
+          </button>
         </div>
 
-        <div className="relative w-full lg:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/40" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar pedido, cliente o teléfono..."
-            className="min-h-[40px] w-full rounded-full border border-[#E5E5E0] bg-white py-2 pl-10 pr-4 text-xs text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:border-[#2D2D2D] focus:outline-none"
-          />
+        {/* Buscador + orden (en vista activa) */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {viewMode === 'active' && (
+            <button
+              type="button"
+              onClick={() =>
+                setActiveSortOrder((prev) => (prev === 'oldest' ? 'newest' : 'oldest'))
+              }
+              title="Cambiar orden de pedidos activos"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 py-2 text-xs font-medium text-[#2D2D2D]/80 transition-colors hover:border-[#2D2D2D] hover:text-[#2D2D2D]"
+            >
+              <ArrowDownUp className="h-3.5 w-3.5 text-[#9CAF88]" />
+              <span>{activeSortOrder === 'oldest' ? 'Más antiguos primero' : 'Más recientes primero'}</span>
+            </button>
+          )}
+
+          <div className="relative w-full sm:w-64 lg:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/40" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar pedido, cliente o teléfono..."
+              className="min-h-[40px] w-full rounded-full border border-[#E5E5E0] bg-white py-2 pl-10 pr-4 text-xs text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:border-[#2D2D2D] focus:outline-none"
+            />
+          </div>
         </div>
+      </div>
+
+      {/* Sub-filtros rápidos según la vista actual */}
+      <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-wrap lg:overflow-visible lg:pb-0">
+        {subTabs.map((t) => {
+          const active = statusFilter === t.id;
+          const badgeCount =
+            t.id === 'all'
+              ? viewMode === 'active'
+                ? counts.active
+                : counts.history
+              : counts[t.id];
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setStatusFilter(t.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? 'bg-[#2D2D2D] text-[#FAF9F6]'
+                  : 'border border-[#E5E5E0] bg-white text-[#2D2D2D]/80 hover:border-[#D4C5B9]'
+              }`}
+            >
+              <span>{t.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                  active ? 'bg-white/20 text-white' : 'bg-[#FAF9F6] text-[#2D2D2D]/70'
+                }`}
+              >
+                {badgeCount}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {feedback.text && !selectedOrder && (
@@ -256,7 +389,9 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
             {filteredOrders.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-12 text-center text-xs text-[#2D2D2D]/60">
-                  No hay pedidos que coincidan con este filtro.
+                  {viewMode === 'active'
+                    ? 'No hay pedidos pendientes por entregar con este filtro.'
+                    : 'No hay pedidos en el historial con este filtro.'}
                 </td>
               </tr>
             ) : (
