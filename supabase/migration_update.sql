@@ -440,6 +440,49 @@ INSERT INTO public.store_settings (key)
 VALUES ('general')
 ON CONFLICT (key) DO NOTHING;
 
+-- Columnas CMS para store_settings (idempotentes)
+ALTER TABLE public.store_settings
+  ADD COLUMN IF NOT EXISTS hero jsonb NOT NULL DEFAULT '{
+    "enabled": true,
+    "badge": "Colección Esencial 2026",
+    "title": "Siluetas serenas para vestir todos los días.",
+    "subtitle": "Prendas confeccionadas en fibras naturales con paleta neutra, cortes limpios y texturas atemporales. Diseñadas para combinar sin esfuerzo y acompañarte por años.",
+    "primary_cta_text": "Explorar colección",
+    "primary_cta_target": "#catalogo",
+    "secondary_cta_enabled": true,
+    "secondary_cta_text": "Ver abrigos & capas",
+    "secondary_cta_target": "Abrigos",
+    "trust_items_enabled": true,
+    "trust_items": [
+      {"title": "100% Fibras", "subtitle": "Lino y algodón"},
+      {"title": "Envío Gratis", "subtitle": "Desde $150.000"},
+      {"title": "Entrega Exacta", "subtitle": "Pin en mapa"}
+    ],
+    "image_url": "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1200&q=85",
+    "floating_card_enabled": true,
+    "floating_card_title": "Cápsula Neutros",
+    "floating_card_subtitle": "Arena • Crema • Salvia • Carbón",
+    "floating_card_colors": ["#FAF9F6", "#D4C5B9", "#9CAF88", "#2D2D2D"]
+  }'::jsonb,
+  ADD COLUMN IF NOT EXISTS branding jsonb NOT NULL DEFAULT '{
+    "store_name": "Nube & Hilo",
+    "initials": "N&H",
+    "logo_url": "",
+    "announcement_enabled": false,
+    "announcement_text": "",
+    "footer_description": "Prendas esenciales diseñadas con calma, fibras naturales y siluetas atemporales.",
+    "instagram_url": "",
+    "tiktok_url": ""
+  }'::jsonb,
+  ADD COLUMN IF NOT EXISTS categories jsonb NOT NULL DEFAULT '[
+    {"name": "Camisas", "enabled": true},
+    {"name": "Pantalones", "enabled": true},
+    {"name": "Abrigos", "enabled": true},
+    {"name": "Vestidos", "enabled": true},
+    {"name": "Tejidos", "enabled": true},
+    {"name": "Accesorios", "enabled": true}
+  ]'::jsonb;
+
 -- 6E. Favoritos de usuario (user_favorites)
 CREATE TABLE IF NOT EXISTS public.user_favorites (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -746,6 +789,44 @@ CREATE POLICY "Admins can delete product images"
   ON storage.objects FOR DELETE
   TO authenticated
   USING (bucket_id = 'product-images' AND private.is_admin());
+
+-- Bucket 'store-assets' para logo y banner del CMS (lectura pública, escritura solo admin)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'store-assets',
+  'store-assets',
+  true,
+  5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+)
+ON CONFLICT (id) DO UPDATE
+SET file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "Public read access for store assets" ON storage.objects;
+CREATE POLICY "Public read access for store assets"
+  ON storage.objects FOR SELECT
+  TO anon, authenticated
+  USING (bucket_id = 'store-assets');
+
+DROP POLICY IF EXISTS "Admins can upload store assets" ON storage.objects;
+CREATE POLICY "Admins can upload store assets"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (bucket_id = 'store-assets' AND private.is_admin());
+
+DROP POLICY IF EXISTS "Admins can update store assets" ON storage.objects;
+CREATE POLICY "Admins can update store assets"
+  ON storage.objects FOR UPDATE
+  TO authenticated
+  USING (bucket_id = 'store-assets' AND private.is_admin())
+  WITH CHECK (bucket_id = 'store-assets' AND private.is_admin());
+
+DROP POLICY IF EXISTS "Admins can delete store assets" ON storage.objects;
+CREATE POLICY "Admins can delete store assets"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'store-assets' AND private.is_admin());
 
 -- Recargar caché de esquema de PostgREST
 NOTIFY pgrst, 'reload schema';

@@ -16,10 +16,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
+import { sanitizeImageUrl } from '../utils/security';
 
 export default function Navbar() {
   const { isAuthenticated, isAdmin, profile, user, signOut } = useAuth();
   const { totalItems, openDrawer } = useCart();
+  const { branding } = useStoreSettings();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
@@ -47,8 +50,18 @@ export default function Navbar() {
     await signOut();
   }
 
+  const logoUrl = sanitizeImageUrl(branding?.logo_url);
+  const storeName = branding?.store_name || 'Nube & Hilo';
+  const initials = branding?.initials || 'N&H';
+
   return (
     <>
+      {branding?.announcement_enabled && branding?.announcement_text && (
+        <div className="bg-[#2D2D2D] px-4 py-2 text-center text-[11px] font-medium tracking-wide text-[#FAF9F6]">
+          {branding.announcement_text}
+        </div>
+      )}
+
       <header className="sticky top-0 z-40 border-b border-[#E5E5E0] bg-[#FAF9F6]/92 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10 xl:px-12">
           {/* Logo */}
@@ -57,11 +70,19 @@ export default function Navbar() {
             onClick={() => setMobileMenuOpen(false)}
             className="flex shrink-0 items-center gap-2.5 group"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2D2D2D] text-xs font-semibold tracking-wider text-[#FAF9F6] transition-transform group-hover:scale-105">
-              N&amp;H
-            </span>
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={storeName}
+                className="h-8 w-8 rounded-full border border-[#E5E5E0] object-cover bg-white"
+              />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2D2D2D] text-xs font-semibold tracking-wider text-[#FAF9F6] transition-transform group-hover:scale-105">
+                {initials}
+              </span>
+            )}
             <span className="text-base font-semibold tracking-tight text-[#2D2D2D] sm:text-lg">
-              Nube &amp; Hilo
+              {storeName}
             </span>
           </Link>
 

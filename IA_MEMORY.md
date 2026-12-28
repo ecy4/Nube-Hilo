@@ -53,7 +53,8 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - `src/context/WishlistContext.jsx` — Lista de deseos (favoritos) persistida en `localStorage`, accesible desde tarjetas, detalle de prenda y `/cuenta?section=favoritos`.
 - `src/components/SizeGuideModal.jsx` — Guía de tallas dinámica estándar Colombia (detecta categoría: Superior/Vestidos con equivalencia CO, Pantalones, Zapatos CO/EU/cm, Joyería/Accesorios + guía *"¿Cómo medirte?"*).
 - `src/pages/ProductDetailPage.jsx` — Soporta `/producto/:id` y `/producto/:slug`, botón *Comprar ahora*, favoritos, compartir (copiar enlace + WhatsApp) y barra de confianza de pago dinámica.
-- `src/services/accountService.js` — Perfil extendido, libreta de direcciones (`user_addresses`), métodos de pago seguros (`user_payment_methods`) y cambio de contraseña.
+- `src/services/storeAssetService.js` — Subida segura (validación MIME sin SVG, máx. 5 MB) de imágenes del banner Hero y logo al bucket `store-assets` en Supabase Storage.
+- `src/components/admin/StorefrontCmsPanel.jsx` — Editor CMS completo en `/admin?tab=appearance` (Hero con vista previa en vivo, Marca/Header/Footer y Gestor de Categorías) conectado 100% a `public.store_settings`.
 - `src/components/SearchAutocomplete.jsx` — Buscador con autocompletado sin tildes, etiquetas (`tags`) e historial en `localStorage`.
 - `src/pages/CartPage.jsx` — Carrito completo (`/carrito`) con cambio de talla/cantidad, *Guardar para después*, cupones (`BIENVENIDA10`, `NUBE15`) y recomendaciones.
 - `src/pages/AccountPage.jsx` — Centro de cuenta (`/cuenta`) estilo Amazon/Mercado Libre con pestañas sincronizadas en URL (`perfil`, `direcciones`, `pagos`, `seguridad`).
@@ -77,6 +78,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
 - [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
 - [x] Eliminación total de mocks, datos demo y pagos simulados; persistencia 100% real en Supabase (`user_favorites`, `coupons`, `store_settings`, `products`, `product_reviews`, `orders`)
+- [x] CMS completo de Apariencia/Contenido en `/admin?tab=appearance` (Hero, Marca/Header/Footer, Categorías y bucket `store-assets`) conectado en tiempo real a toda la tienda vía `useStoreSettings()`
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

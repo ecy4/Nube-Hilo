@@ -4,15 +4,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import SearchAutocomplete from '../components/SearchAutocomplete';
 import { useAuth } from '../context/AuthContext';
-import {
-  AVAILABLE_SIZES,
-  HERO_EDITORIAL_IMAGE,
-  PRODUCT_CATEGORIES,
-} from '../constants/catalog';
+import { useStoreSettings } from '../context/StoreSettingsContext';
+import { AVAILABLE_SIZES } from '../constants/catalog';
 import { getProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
 import { matchesProductSearch, normalizeSearchText } from '../utils/search';
-import { getFriendlyErrorMessage } from '../utils/security';
+import { getFriendlyErrorMessage, sanitizeImageUrl } from '../utils/security';
 
 const DEFAULT_MAX_PRICE = 350000;
 const FILTER_PANEL_TAGS = [
@@ -26,6 +23,9 @@ const FILTER_PANEL_TAGS = [
 
 export default function CatalogPage({ autoFocusSearch = false }) {
   const { isAdmin } = useAuth();
+  const { hero, activeCategories, freeShippingThreshold } = useStoreSettings();
+  const categoryTabs = useMemo(() => ['Todas', ...activeCategories], [activeCategories]);
+
   const [products, setProducts] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -44,7 +44,7 @@ export default function CatalogPage({ autoFocusSearch = false }) {
     ? searchParams.get('size')
     : '';
   const activeColor = searchParams.get('color') || '';
-  const category = PRODUCT_CATEGORIES.includes(searchParams.get('category'))
+  const category = categoryTabs.includes(searchParams.get('category'))
     ? searchParams.get('category')
     : 'Todas';
   const sortBy = ['featured', 'price-asc', 'price-desc', 'newest'].includes(
@@ -243,97 +243,116 @@ export default function CatalogPage({ autoFocusSearch = false }) {
     return chips;
   }, [search, category, activeTag, activeSize, activeColor, maxPrice]);
 
+  function handleHeroCta(target) {
+    if (!target || target === '#catalogo') {
+      scrollToCatalog();
+      return;
+    }
+    updateQueryParam({ category: target });
+    scrollToCatalog();
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-12">
-      {/* Hero editorial dividido */}
-      <section className="overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-white shadow-[0_1px_3px_rgba(45,45,45,0.03)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Columna editorial izquierda */}
-          <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6 lg:p-12 xl:p-16">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#2D2D2D]/80">
-                <Sparkles className="h-3.5 w-3.5 text-[#9CAF88]" />
-                Colección Esencial 2026
-              </span>
+      {/* Hero editorial dividido (gestionado 100% desde CMS en Supabase) */}
+      {hero?.enabled !== false && (
+        <section className="overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-white shadow-[0_1px_3px_rgba(45,45,45,0.03)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {/* Columna editorial izquierda */}
+            <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-6 lg:p-12 xl:p-16">
+              <div>
+                {hero.badge && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#2D2D2D]/80">
+                    <Sparkles className="h-3.5 w-3.5 text-[#9CAF88]" />
+                    {hero.badge}
+                  </span>
+                )}
 
-              <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl sm:leading-[1.1] xl:text-[54px]">
-                Siluetas serenas para vestir todos los días.
-              </h1>
+                <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl sm:leading-[1.1] xl:text-[54px]">
+                  {hero.title}
+                </h1>
 
-              <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#2D2D2D]/68 sm:text-base">
-                Prendas confeccionadas en fibras naturales con paleta neutra, cortes limpios y
-                texturas atemporales. Diseñadas para combinar sin esfuerzo y acompañarte por años.
-              </p>
+                {hero.subtitle && (
+                  <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#2D2D2D]/68 sm:text-base">
+                    {hero.subtitle}
+                  </p>
+                )}
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  onClick={scrollToCatalog}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-xs font-medium tracking-wide text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
-                >
-                  Explorar colección
-                  <ArrowDownRight className="h-4 w-4" />
-                </button>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  {hero.primary_cta_text && (
+                    <button
+                      type="button"
+                      onClick={() => handleHeroCta(hero.primary_cta_target)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-xs font-medium tracking-wide text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
+                    >
+                      {hero.primary_cta_text}
+                      <ArrowDownRight className="h-4 w-4" />
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateQueryParam({ category: 'Abrigos' });
-                    scrollToCatalog();
-                  }}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-5 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-white"
-                >
-                  Ver abrigos &amp; capas
-                </button>
+                  {hero.secondary_cta_enabled && hero.secondary_cta_text && (
+                    <button
+                      type="button"
+                      onClick={() => handleHeroCta(hero.secondary_cta_target)}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-5 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-white"
+                    >
+                      {hero.secondary_cta_text}
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {hero.trust_items_enabled && Array.isArray(hero.trust_items) && (
+                <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#E5E5E0]/80 pt-6 text-xs sm:mt-10 sm:gap-4">
+                  {hero.trust_items.slice(0, 3).map((item, idx) => (
+                    <div key={idx}>
+                      <p className="font-semibold text-[#2D2D2D]">{item.title}</p>
+                      <p className="mt-0.5 text-[#2D2D2D]/55">
+                        {idx === 1 && item.title?.toLowerCase().includes('envío')
+                          ? `Desde ${formatPrice(freeShippingThreshold)}`
+                          : item.subtitle}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#E5E5E0]/80 pt-6 text-xs sm:mt-10 sm:gap-4">
-              <div>
-                <p className="font-semibold text-[#2D2D2D]">100% Fibras</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Lino y algodón</p>
-              </div>
-              <div>
-                <p className="font-semibold text-[#2D2D2D]">Envío Gratis</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Desde $150.000</p>
-              </div>
-              <div>
-                <p className="font-semibold text-[#2D2D2D]">Entrega Exacta</p>
-                <p className="mt-0.5 text-[#2D2D2D]/55">Pin en mapa</p>
-              </div>
+            {/* Columna fotográfica editorial derecha */}
+            <div className="relative min-h-[280px] bg-[#FAF9F6] sm:min-h-[380px] lg:col-span-6 lg:min-h-[500px]">
+              {hero.image_url && (
+                <img
+                  src={sanitizeImageUrl(hero.image_url)}
+                  alt={hero.title || 'Banner principal'}
+                  className="h-full w-full object-cover object-center"
+                />
+              )}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2D2D2D]/20 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/15 lg:via-transparent lg:to-transparent" />
+              {hero.floating_card_enabled && (
+                <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/60 bg-white/88 px-4 py-3 backdrop-blur-md">
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#2D2D2D]/55">
+                      {hero.floating_card_title}
+                    </p>
+                    <p className="text-xs font-semibold text-[#2D2D2D]">
+                      {hero.floating_card_subtitle}
+                    </p>
+                  </div>
+                  <div className="flex items-center -space-x-1">
+                    {(hero.floating_card_colors || []).slice(0, 4).map((hex, i) => (
+                      <span
+                        key={i}
+                        className="h-4 w-4 rounded-full border border-white shadow-xs"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Columna fotográfica editorial derecha */}
-          <div className="relative min-h-[280px] bg-[#FAF9F6] sm:min-h-[380px] lg:col-span-6 lg:min-h-[500px]">
-            <img
-              src={HERO_EDITORIAL_IMAGE}
-              alt="Colección minimalista Nube & Hilo en tonos neutros"
-              className="h-full w-full object-cover object-center"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2D2D2D]/20 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/15 lg:via-transparent lg:to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/60 bg-white/88 px-4 py-3 backdrop-blur-md">
-              <div>
-                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#2D2D2D]/55">
-                  Cápsula Neutros
-                </p>
-                <p className="text-xs font-semibold text-[#2D2D2D]">
-                  Arena • Crema • Salvia • Carbón
-                </p>
-              </div>
-              <div className="flex items-center -space-x-1">
-                {['#FAF9F6', '#D4C5B9', '#9CAF88', '#2D2D2D'].map((hex) => (
-                  <span
-                    key={hex}
-                    className="h-4 w-4 rounded-full border border-white shadow-xs"
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {loadError && (
         <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
@@ -355,7 +374,7 @@ export default function CatalogPage({ autoFocusSearch = false }) {
             aria-label="Categorías"
             className="flex flex-nowrap items-center gap-6 overflow-x-auto whitespace-nowrap pb-1 no-scrollbar lg:pb-0"
           >
-            {PRODUCT_CATEGORIES.map((cat) => {
+            {categoryTabs.map((cat) => {
               const active = category === cat;
               return (
                 <button

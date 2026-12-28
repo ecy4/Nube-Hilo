@@ -26,9 +26,11 @@
 - **Historial de Pedidos (`/mis-pedidos`):** Vista protegida con compras anteriores, estado del envío y mapa de entrega.
 
 ### Administrador (`/admin`)
-- **Dashboard con KPIs:** Ventas totales, pedidos del mes, productos activos, alertas de stock bajo y gráfico de ingresos recientes.
-- **Gestión de Prendas (CRUD):** Creación y edición de productos, stock por talla, colores, estado activo/oculto y carga de múltiples imágenes en Supabase Storage.
+- **Dashboard con KPIs:** Ventas totales, pedidos del mes, productos activos, alertas de stock bajo y gráfico de ingresos recientes (100% desde Supabase).
+- **Gestión de Prendas (CRUD):** Creación y edición de productos, stock por talla, colores, etiquetas (`tags`), estado activo/oculto y carga de múltiples imágenes en Supabase Storage (`product-images`).
 - **Control de Pedidos:** Listado de órdenes en tiempo real, visualización del pin de entrega en el mapa y actualización de estado (`Pendiente`, `En preparación`, `Enviado`, `Entregado`).
+- **CMS de Apariencia / Contenido (`?tab=appearance`):** Editor en vivo con vista previa para modificar el **Banner Principal (Hero)** (visibilidad, textos, botones, bloques de confianza, foto en Supabase Storage `store-assets`, tarjeta flotante y colores), **Identidad de Marca** (nombre, logo, barra de anuncio superior, descripción y redes del Footer) y **Gestor de Categorías** (crear, renombrar, reordenar y activar/desactivar).
+- **Pagos y Cupones (`?tab=settings`):** Activación/desactivación global de métodos de pago (`store_settings`), monto de envío gratis, WhatsApp de soporte y gestión real de cupones (`coupons`).
 
 ---
 

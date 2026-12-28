@@ -1,17 +1,21 @@
 import { Plus, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { AVAILABLE_SIZES, PRODUCT_CATEGORIES } from '../../constants/catalog';
+import { AVAILABLE_SIZES } from '../../constants/catalog';
+import { useStoreSettings } from '../../context/StoreSettingsContext';
 import { uploadProductImages } from '../../services/productService';
 import { getFriendlyErrorMessage } from '../../utils/security';
 
 const DEFAULT_STOCK = { XS: 0, S: 5, M: 5, L: 5, XL: 0 };
 
 export default function ProductFormModal({ product, onClose, onSave }) {
+  const { activeCategories } = useStoreSettings();
   const isEditing = Boolean(product?.id);
 
   const [name, setName] = useState(product?.name || '');
   const [description, setDescription] = useState(product?.description || '');
-  const [category, setCategory] = useState(product?.category || 'Camisas');
+  const [category, setCategory] = useState(
+    product?.category || activeCategories[0] || 'Camisas'
+  );
   const [price, setPrice] = useState(product?.price || 120000);
   const [isActive, setIsActive] = useState(product?.is_active ?? true);
   const [stockBySize, setStockBySize] = useState(product?.stock_by_size || DEFAULT_STOCK);
@@ -155,7 +159,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
               >
-                {PRODUCT_CATEGORIES.filter((c) => c !== 'Todas').map((c) => (
+                {activeCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

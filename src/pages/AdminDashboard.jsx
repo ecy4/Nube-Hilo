@@ -10,6 +10,7 @@ import {
   EyeOff,
   MapPin,
   Package,
+  Palette,
   Plus,
   Settings,
   ShoppingBag,
@@ -19,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import ProductFormModal from '../components/admin/ProductFormModal';
+import StorefrontCmsPanel from '../components/admin/StorefrontCmsPanel';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 import { createCoupon, deleteCoupon, getAllCoupons } from '../services/couponService';
 import { getAllOrders, updateOrderStatus } from '../services/orderService';
@@ -36,7 +38,7 @@ const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 
 export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab = ['overview', 'products', 'orders', 'settings'].includes(tabParam)
+  const tab = ['overview', 'products', 'orders', 'appearance', 'settings'].includes(tabParam)
     ? tabParam
     : 'overview';
 
@@ -300,7 +302,8 @@ export default function AdminDashboard() {
             { id: 'overview', label: 'Resumen', icon: BarChart3 },
             { id: 'products', label: 'Prendas', icon: ShoppingBag },
             { id: 'orders', label: 'Pedidos', icon: Package },
-            { id: 'settings', label: 'Configuración / Pagos', icon: Settings },
+            { id: 'appearance', label: 'Apariencia / Contenido', icon: Palette },
+            { id: 'settings', label: 'Pagos / Cupones', icon: Settings },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -642,6 +645,9 @@ export default function AdminDashboard() {
               )}
             </div>
           )}
+
+          {/* TAB: APARIENCIA / CONTENIDO (CMS) */}
+          {tab === 'appearance' && <StorefrontCmsPanel />}
 
           {/* TAB: CONFIGURACIÓN / PAGOS */}
           {tab === 'settings' && (
