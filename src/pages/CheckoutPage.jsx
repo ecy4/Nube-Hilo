@@ -41,7 +41,7 @@ export default function CheckoutPage() {
     neighborhood: '',
     addressLine: '',
     addressDetails: '',
-    phone: profile?.phone || '',
+    phone: extractColombianPhoneDigits(profile?.phone || ''),
     latitude: 4.711,
     longitude: -74.0721,
   });
@@ -58,7 +58,7 @@ export default function CheckoutPage() {
     setForm((prev) => ({
       ...prev,
       recipientName: addr.recipient_name || prev.recipientName,
-      phone: addr.phone || prev.phone,
+      phone: extractColombianPhoneDigits(addr.phone || prev.phone),
       country: addr.country || 'Colombia',
       department: addr.department || '',
       city: addr.city || '',
@@ -117,7 +117,8 @@ export default function CheckoutPage() {
     if (!form.city?.trim()) errs.city = 'Ingresa la ciudad.';
     if (!form.department?.trim()) errs.department = 'Ingresa el departamento.';
     if (!form.recipientName?.trim()) errs.recipientName = 'Ingresa el nombre de quien recibe.';
-    if (extractColombianPhoneDigits(form.phone).length !== 10) {
+    const phoneDigits = String(form.phone || '').replace(/\D/g, '');
+    if (phoneDigits.length !== 10) {
       errs.phone = 'Ingresa un celular colombiano de 10 dígitos.';
     }
     setFormErrors(errs);
@@ -131,12 +132,14 @@ export default function CheckoutPage() {
       // Paso 1: Crear orden real en Supabase (recalcula precios y bloquea stock, estado 'pending')
       const activeGatewayId =
         chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider || 'pending';
+      const formattedPhone = `+57 ${phoneDigits}`;
       const order = await createOrder({
         customerName: form.recipientName,
         customerEmail: form.customerEmail || user.email,
         shippingAddress: {
           ...form,
-          contactPhone: form.phone,
+          phone: formattedPhone,
+          contactPhone: formattedPhone,
         },
         paymentProvider: activeGatewayId,
         paymentReference: `ORD-${Date.now()}`,

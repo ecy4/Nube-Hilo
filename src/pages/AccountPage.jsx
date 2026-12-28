@@ -122,7 +122,8 @@ export default function AccountPage() {
     if (!draft.recipientName?.trim()) {
       errs.recipientName = 'Ingresa el nombre de quien recibe.';
     }
-    if (extractColombianPhoneDigits(draft.phone).length !== 10) {
+    const phoneDigits = String(draft.phone || '').replace(/\D/g, '');
+    if (phoneDigits.length !== 10) {
       errs.phone = 'Ingresa un celular colombiano de 10 dígitos.';
     }
     return errs;
@@ -189,6 +190,8 @@ export default function AccountPage() {
     setAddressErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
+    const phoneDigits = String(addressForm.phone || '').replace(/\D/g, '').slice(0, 10);
+
     setSavingAddress(true);
     try {
       await saveUserAddress(
@@ -196,7 +199,7 @@ export default function AccountPage() {
         {
           label: addressForm.label?.trim() || 'Casa',
           recipient_name: addressForm.recipientName,
-          phone: addressForm.phone,
+          phone: `+57 ${phoneDigits}`,
           country: addressForm.country || 'Colombia',
           department: addressForm.department,
           city: addressForm.city,
@@ -541,7 +544,7 @@ export default function AccountPage() {
                     setAddressForm({
                       ...EMPTY_ADDRESS,
                       recipientName: profile?.full_name || '',
-                      phone: profile?.phone || '',
+                      phone: extractColombianPhoneDigits(profile?.phone || ''),
                       isDefault: addresses.length === 0,
                     });
                     setShowAddressForm((v) => !v);
@@ -649,7 +652,7 @@ export default function AccountPage() {
                             setAddressForm({
                               label: addr.label || 'Casa',
                               recipientName: addr.recipient_name || '',
-                              phone: addr.phone || '',
+                              phone: extractColombianPhoneDigits(addr.phone || ''),
                               country: addr.country || 'Colombia',
                               department: addr.department || '',
                               city: addr.city || '',

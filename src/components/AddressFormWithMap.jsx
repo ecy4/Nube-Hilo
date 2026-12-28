@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COLOMBIA_DEPARTMENTS,
   COLOMBIA_LOCATIONS,
-  extractColombianPhoneDigits,
   matchColombiaCity,
   matchColombiaDepartment,
 } from '../data/colombiaLocations';
@@ -134,9 +133,8 @@ export default function AddressFormWithMap({
   }
 
   function handlePhoneDigitsChange(rawInput) {
-    const digits = extractColombianPhoneDigits(rawInput);
-    const formatted = digits ? `+57 ${digits}` : '';
-    updateField('phone', formatted, false);
+    const digits = String(rawInput || '').replace(/\D/g, '').slice(0, 10);
+    updateField('phone', digits, false);
   }
 
   const handleMapPinChange = useCallback(
@@ -183,7 +181,7 @@ export default function AddressFormWithMap({
     return base;
   }, [value.department, value.city]);
 
-  const phoneDigits = extractColombianPhoneDigits(value.phone);
+  const phoneDigits = String(value.phone || '').replace(/\D/g, '').slice(0, 10);
   const isPresetLabel = value.label === 'Casa' || value.label === 'Oficina';
   const activeChip = isPresetLabel ? value.label : 'Otro';
 

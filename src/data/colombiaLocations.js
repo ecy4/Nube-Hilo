@@ -150,9 +150,14 @@ export function matchColombiaCity(department, rawCity = '') {
 }
 
 export function extractColombianPhoneDigits(rawPhone = '') {
-  let digits = String(rawPhone || '').replace(/\D/g, '');
+  const trimmed = String(rawPhone || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('+57')) {
+    return trimmed.replace(/^\+57/, '').replace(/\D/g, '').slice(0, 10);
+  }
+  const digits = trimmed.replace(/\D/g, '');
   if (digits.startsWith('57') && digits.length > 10) {
-    digits = digits.slice(2);
+    return digits.slice(2, 12);
   }
   return digits.slice(0, 10);
 }
