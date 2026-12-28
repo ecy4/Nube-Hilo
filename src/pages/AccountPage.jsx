@@ -4,25 +4,22 @@ import {
   CreditCard,
   Edit3,
   Heart,
-  Loader2,
   Lock,
   LogOut,
   MapPin,
   Package,
   Plus,
-  Search,
   ShieldCheck,
   Star,
   Trash2,
   User,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import LocationMap from '../components/LocationMap';
+import AddressFormWithMap from '../components/AddressFormWithMap';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
-import { forwardGeocode } from '../services/geocodingService';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
 import {
@@ -49,17 +46,17 @@ const SECTIONS = [
 
 const EMPTY_ADDRESS = {
   label: 'Casa',
-  recipient_name: '',
+  recipientName: '',
   phone: '',
   country: 'Colombia',
   department: '',
   city: '',
   neighborhood: '',
-  address_line: '',
-  details: '',
-  lat: 4.711,
-  lng: -74.0721,
-  is_default: true,
+  addressLine: '',
+  addressDetails: '',
+  latitude: 4.711,
+  longitude: -74.0721,
+  isDefault: true,
 };
 
 export default function AccountPage() {
@@ -104,45 +101,30 @@ export default function AccountPage() {
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
   const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS);
+  const [addressErrors, setAddressErrors] = useState({});
   const [savingAddress, setSavingAddress] = useState(false);
-  const [searchingMapAddress, setSearchingMapAddress] = useState(false);
-  const [addressGeoNotice, setAddressGeoNotice] = useState('');
 
-  const handleAccountAddressResolved = useCallback((resolved) => {
-    setAddressGeoNotice('');
-    setAddressForm((prev) => ({
-      ...prev,
-      country: resolved.country || prev.country,
-      department: resolved.department || prev.department,
-      city: resolved.city || prev.city,
-      neighborhood: resolved.neighborhood || prev.neighborhood,
-      address_line: resolved.addressLine || prev.address_line,
-    }));
-  }, []);
-
-  async function handleLocateTypedAddress() {
-    setAddressGeoNotice('');
-    setSearchingMapAddress(true);
-    try {
-      const result = await forwardGeocode({
-        addressLine: addressForm.address_line,
-        neighborhood: addressForm.neighborhood,
-        city: addressForm.city,
-        department: addressForm.department,
-        country: addressForm.country,
-      });
-      if (!result) {
-        setAddressGeoNotice(
-          'No encontramos esa dirección exacta en el mapa. Intenta agregar la ciudad o mueve el pin manualmente.'
-        );
-        return;
-      }
-      setAddressForm((prev) => ({ ...prev, lat: result.lat, lng: result.lng }));
-    } catch (err) {
-      setAddressGeoNotice(err.message || 'No pudimos ubicar la dirección en el mapa.');
-    } finally {
-      setSearchingMapAddress(false);
+  function validateAddressDraft(draft) {
+    const errs = {};
+    if (!draft.addressLine?.trim() || draft.addressLine.trim().length < 4) {
+      errs.addressLine = 'Ingresa tu dirección exacta.';
     }
+    if (!draft.neighborhood?.trim()) {
+      errs.neighborhood = 'Ingresa el barrio.';
+    }
+    if (!draft.city?.trim()) {
+      errs.city = 'Ingresa la ciudad.';
+    }
+    if (!draft.department?.trim()) {
+      errs.department = 'Ingresa el departamento.';
+    }
+    if (!draft.recipientName?.trim()) {
+      errs.recipientName = 'Ingresa el nombre de quien recibe.';
+    }
+    if (!draft.phone?.trim() || draft.phone.trim().length < 7) {
+      errs.phone = 'Ingresa un teléfono de contacto válido.';
+    }
+    return errs;
   }
 
   // Estado: Métodos de Pago
@@ -201,14 +183,37 @@ export default function AccountPage() {
   async function handleSaveAddress(e) {
     e.preventDefault();
     setFeedback({ type: '', text: '' });
+
+    const errs = validateAddressDraft(addressForm);
+    setAddressErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingAddress(true);
     try {
-      await saveUserAddress(user.id, addressForm, editingAddressId);
+      await saveUserAddress(
+        user.id,
+        {
+          label: addressForm.label?.trim() || 'Casa',
+          recipient_name: addressForm.recipientName,
+          phone: addressForm.phone,
+          country: addressForm.country || 'Colombia',
+          department: addressForm.department,
+          city: addressForm.city,
+          neighborhood: addressForm.neighborhood,
+          address_line: addressForm.addressLine,
+          details: addressForm.addressDetails || '',
+          lat: addressForm.latitude,
+          lng: addressForm.longitude,
+          is_default: Boolean(addressForm.isDefault),
+        },
+        editingAddressId
+      );
       const updated = await getUserAddresses(user.id);
       setAddresses(updated);
       setShowAddressForm(false);
       setEditingAddressId(null);
       setAddressForm(EMPTY_ADDRESS);
+      setAddressErrors({});
       setFeedback({ type: 'success', text: 'Dirección guardada en tu libreta de envíos.' });
     } catch (err) {
       setFeedback({
@@ -531,11 +536,12 @@ export default function AccountPage() {
                   type="button"
                   onClick={() => {
                     setEditingAddressId(null);
+                    setAddressErrors({});
                     setAddressForm({
                       ...EMPTY_ADDRESS,
-                      recipient_name: profile?.full_name || '',
+                      recipientName: profile?.full_name || '',
                       phone: profile?.phone || '',
-                      is_default: addresses.length === 0,
+                      isDefault: addresses.length === 0,
                     });
                     setShowAddressForm((v) => !v);
                   }}
@@ -557,6 +563,7 @@ export default function AccountPage() {
 
               {showAddressForm && (
                 <form
+                  noValidate
                   onSubmit={handleSaveAddress}
                   className="space-y-4 rounded-3xl border border-[#E5E5E0] bg-white p-6"
                 >
@@ -564,183 +571,24 @@ export default function AccountPage() {
                     {editingAddressId ? 'Editar dirección' : 'Agregar dirección de envío'}
                   </h3>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Etiqueta (ej. Casa, Oficina, Casa de mamá)
-                      </label>
-                      <input
-                        required
-                        value={addressForm.label}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, label: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Nombre de quien recibe
-                      </label>
-                      <input
-                        required
-                        value={addressForm.recipient_name}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, recipient_name: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Teléfono de contacto
-                      </label>
-                      <input
-                        required
-                        value={addressForm.phone}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, phone: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        País
-                      </label>
-                      <input
-                        required
-                        value={addressForm.country}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, country: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Departamento
-                      </label>
-                      <input
-                        required
-                        value={addressForm.department}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, department: e.target.value }))
-                        }
-                        placeholder="Ej. Cundinamarca / Antioquia"
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Ciudad
-                      </label>
-                      <input
-                        required
-                        value={addressForm.city}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, city: e.target.value }))
-                        }
-                        placeholder="Ej. Bogotá / Medellín"
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Barrio
-                      </label>
-                      <input
-                        required
-                        value={addressForm.neighborhood}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, neighborhood: e.target.value }))
-                        }
-                        placeholder="Ej. Chapinero / El Poblado"
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <label className="block text-xs font-medium text-[#2D2D2D]/75">
-                          Dirección exacta
-                        </label>
-                        <button
-                          type="button"
-                          disabled={searchingMapAddress}
-                          onClick={handleLocateTypedAddress}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2D2D2D] underline underline-offset-4 hover:text-[#9CAF88] disabled:opacity-50"
-                        >
-                          {searchingMapAddress ? (
-                            <>
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                              Buscando...
-                            </>
-                          ) : (
-                            <>
-                              <Search className="h-3 w-3" />
-                              Ubicar dirección en el mapa
-                            </>
-                          )}
-                        </button>
-                      </div>
-                      <input
-                        required
-                        value={addressForm.address_line}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, address_line: e.target.value }))
-                        }
-                        placeholder="Carrera 7 # 64 - 32"
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Apto / Torre / Indicaciones
-                      </label>
-                      <input
-                        value={addressForm.details}
-                        onChange={(e) =>
-                          setAddressForm((a) => ({ ...a, details: e.target.value }))
-                        }
-                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {addressGeoNotice && (
-                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{addressGeoNotice}</span>
-                    </div>
-                  )}
-
-                  <LocationMap
-                    latitude={addressForm.lat}
-                    longitude={addressForm.lng}
-                    onChange={(lat, lng) => setAddressForm((a) => ({ ...a, lat, lng }))}
-                    onAddressResolved={handleAccountAddressResolved}
-                    draggable={true}
+                  <AddressFormWithMap
+                    value={addressForm}
+                    onChange={(next) => {
+                      setAddressForm(next);
+                      setAddressErrors({});
+                    }}
+                    errors={addressErrors}
+                    showLabelChips={true}
+                    showDefaultCheckbox={true}
+                    showActions={true}
+                    onCancel={() => {
+                      setShowAddressForm(false);
+                      setEditingAddressId(null);
+                      setAddressErrors({});
+                    }}
+                    saving={savingAddress}
+                    submitLabel={editingAddressId ? 'Guardar cambios' : 'Guardar dirección'}
                   />
-
-                  <label className="flex items-center gap-2 text-xs text-[#2D2D2D]">
-                    <input
-                      type="checkbox"
-                      checked={addressForm.is_default}
-                      onChange={(e) =>
-                        setAddressForm((a) => ({ ...a, is_default: e.target.checked }))
-                      }
-                      className="h-4 w-4 accent-[#2D2D2D]"
-                    />
-                    Usar como dirección predeterminada
-                  </label>
-
-                  <button
-                    type="submit"
-                    disabled={savingAddress}
-                    className="min-h-[44px] rounded-full bg-[#2D2D2D] px-6 py-2.5 text-xs font-medium text-[#FAF9F6]"
-                  >
-                    {savingAddress ? 'Guardando...' : 'Guardar dirección'}
-                  </button>
                 </form>
               )}
 
@@ -796,7 +644,21 @@ export default function AccountPage() {
                           type="button"
                           onClick={() => {
                             setEditingAddressId(addr.id);
-                            setAddressForm(addr);
+                            setAddressErrors({});
+                            setAddressForm({
+                              label: addr.label || 'Casa',
+                              recipientName: addr.recipient_name || '',
+                              phone: addr.phone || '',
+                              country: addr.country || 'Colombia',
+                              department: addr.department || '',
+                              city: addr.city || '',
+                              neighborhood: addr.neighborhood || '',
+                              addressLine: addr.address_line || '',
+                              addressDetails: addr.details || '',
+                              latitude: Number(addr.lat) || 4.711,
+                              longitude: Number(addr.lng) || -74.0721,
+                              isDefault: Boolean(addr.is_default),
+                            });
                             setShowAddressForm(true);
                           }}
                           className="ml-auto inline-flex items-center gap-1 text-[#2D2D2D]/70 hover:text-[#2D2D2D]"

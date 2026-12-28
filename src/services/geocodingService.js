@@ -20,6 +20,31 @@ export function cleanColombianNeighborhood(raw = '') {
     .trim();
 }
 
+export function normalizeColombianAddress(raw = '') {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[#№°]/g, ' ')
+    .replace(/\b(no\.?|nro\.?)\b/gi, ' ')
+    .replace(/\b(cra|krr|kr|cr)\.?\b/gi, 'Carrera')
+    .replace(/\b(cll|cl)\.?\b/gi, 'Calle')
+    .replace(/\b(diag|dg)\.?\b/gi, 'Diagonal')
+    .replace(/\b(transv|tv|tr)\.?\b/gi, 'Transversal')
+    .replace(/\b(avda|av)\.?\b/gi, 'Avenida')
+    .replace(/\b(circ|cq)\.?\b/gi, 'Circular')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractMainRoad(normalizedAddress = '') {
+  if (!normalizedAddress) return '';
+  // Extrae la vía principal (ej. "Carrera 48A 111-12" -> "Carrera 48A")
+  const match = normalizedAddress.match(
+    /^((?:Carrera|Calle|Diagonal|Transversal|Avenida|Circular)\s+[0-9]+[A-Za-z]?(?:\s+(?:Bis|Sur|Norte|Este|Oeste))?)/i
+  );
+  if (match) return match[1].trim();
+  return normalizedAddress.split('-')[0].trim();
+}
+
 export function extractCleanedAddress(addr = {}, displayName = '') {
   const road = addr.road || addr.pedestrian || addr.footway || addr.path || '';
   const houseNumber = addr.house_number || '';
@@ -69,20 +94,9 @@ export async function reverseGeocode(lat, lng, signal) {
   return extractCleanedAddress(data?.address || {}, data?.display_name || '');
 }
 
-export async function forwardGeocode(
-  { addressLine = '', neighborhood = '', city = '', department = '', country = '' },
-  signal
-) {
-  const queryParts = [addressLine, neighborhood, city, department, country]
-    .map((p) => String(p || '').trim())
-    .filter(Boolean);
-
-  if (queryParts.length === 0) {
-    throw new Error('Escribe al menos la dirección o la ciudad para buscar en el mapa.');
-  }
-
+async function queryNominatimSingle(queryText, signal) {
   const url = `${NOMINATIM_BASE}/search?format=jsonv2&q=${encodeURIComponent(
-    queryParts.join(', ')
+    queryText
   )}&countrycodes=co&addressdetails=1&limit=1&accept-language=es`;
 
   const response = await fetch(url, {
@@ -92,30 +106,100 @@ export async function forwardGeocode(
     },
   });
 
-  if (!response.ok) {
-    throw new Error('No se pudo buscar la dirección en el mapa.');
-  }
-
+  if (!response.ok) return null;
   const results = await response.json();
-  if (!Array.isArray(results) || results.length === 0) {
-    return null;
+  if (!Array.isArray(results) || results.length === 0) return null;
+  return results[0];
+}
+
+/**
+ * Búsqueda en cascada inteligente para direcciones colombianas:
+ * 1. Dirección normalizada + Ciudad + Departamento + País
+ * 2. Solo vía principal (sin número de casa) + Barrio + Ciudad + País
+ * 3. Barrio + Ciudad + Departamento + País
+ * 4. Ciudad + Departamento + País
+ */
+export async function forwardGeocodeCascade(
+  { addressLine = '', neighborhood = '', city = '', department = '', country = 'Colombia' },
+  signal
+) {
+  const normAddr = normalizeColombianAddress(addressLine);
+  const mainRoad = extractMainRoad(normAddr);
+  const cleanNeigh = String(neighborhood || '').trim();
+  const cleanCity = String(city || '').trim();
+  const cleanDept = String(department || '').trim();
+  const cleanCountry = String(country || 'Colombia').trim();
+
+  const attempts = [];
+
+  if (normAddr && (cleanCity || cleanDept)) {
+    attempts.push({
+      level: 'exact',
+      zoom: 17,
+      query: [normAddr, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
+    });
   }
 
-  const first = results[0];
-  return {
-    lat: Number(first.lat),
-    lng: Number(first.lon),
-    displayName: first.display_name || '',
-    resolvedAddress: extractCleanedAddress(first.address || {}, first.display_name || ''),
-  };
+  if (mainRoad && mainRoad !== normAddr && (cleanNeigh || cleanCity)) {
+    attempts.push({
+      level: 'street',
+      zoom: 16,
+      query: [mainRoad, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
+    });
+  } else if (mainRoad && cleanNeigh && cleanCity) {
+    attempts.push({
+      level: 'street',
+      zoom: 16,
+      query: [mainRoad, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
+    });
+  }
+
+  if (cleanNeigh && (cleanCity || cleanDept)) {
+    attempts.push({
+      level: 'neighborhood',
+      zoom: 15,
+      query: [cleanNeigh, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
+    });
+  }
+
+  if (cleanCity) {
+    attempts.push({
+      level: 'city',
+      zoom: 13,
+      query: [cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
+    });
+  }
+
+  const seenQueries = new Set();
+
+  for (const attempt of attempts) {
+    if (!attempt.query || seenQueries.has(attempt.query)) continue;
+    seenQueries.add(attempt.query);
+
+    const hit = await queryNominatimSingle(attempt.query, signal);
+    if (hit) {
+      return {
+        lat: Number(hit.lat),
+        lng: Number(hit.lon),
+        level: attempt.level,
+        zoom: attempt.zoom,
+        displayName: hit.display_name || '',
+        resolvedAddress: extractCleanedAddress(hit.address || {}, hit.display_name || ''),
+        fallbackNeighborhood: cleanNeigh,
+        fallbackCity: cleanCity,
+      };
+    }
+  }
+
+  return null;
 }
 
 export async function searchMapSuggestions(query, signal) {
-  const trimmed = String(query || '').trim();
-  if (trimmed.length < 3) return [];
+  const normalized = normalizeColombianAddress(query);
+  if (normalized.length < 3) return [];
 
   const url = `${NOMINATIM_BASE}/search?format=jsonv2&q=${encodeURIComponent(
-    trimmed
+    normalized
   )}&countrycodes=co&addressdetails=1&limit=5&accept-language=es`;
 
   const response = await fetch(url, {

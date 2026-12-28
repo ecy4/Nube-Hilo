@@ -2,32 +2,21 @@ import {
   AlertCircle,
   CheckCircle2,
   CreditCard,
-  Loader2,
   Lock,
   MapPin,
-  Search,
   ShieldCheck,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import LocationMap from '../components/LocationMap';
+import AddressFormWithMap from '../components/AddressFormWithMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 import { getUserAddresses, getUserPaymentMethods } from '../services/accountService';
-import { forwardGeocode } from '../services/geocodingService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
 import { formatPrice, getOrderStatusMeta } from '../utils/formatters';
 import { getFriendlyErrorMessage } from '../utils/security';
-
-const CITY_COORDS = {
-  Bogotá: [4.711, -74.0721],
-  Medellín: [6.2442, -75.5812],
-  Cali: [3.4516, -76.532],
-  Barranquilla: [10.9685, -74.7813],
-  Cartagena: [10.391, -75.4794],
-};
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -43,7 +32,7 @@ export default function CheckoutPage() {
   const [chosenStoreMethod, setChosenStoreMethod] = useState('');
 
   const [form, setForm] = useState({
-    customerName: profile?.full_name || '',
+    recipientName: profile?.full_name || '',
     customerEmail: user?.email || '',
     country: 'Colombia',
     department: '',
@@ -51,24 +40,24 @@ export default function CheckoutPage() {
     neighborhood: '',
     addressLine: '',
     addressDetails: '',
-    contactPhone: profile?.phone || '',
+    phone: profile?.phone || '',
     latitude: 4.711,
     longitude: -74.0721,
   });
 
+  const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [searchingAddress, setSearchingAddress] = useState(false);
-  const [geoNotice, setGeoNotice] = useState('');
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
   const [paymentMessage, setPaymentMessage] = useState('');
 
   function applySavedAddress(addr) {
     setSelectedAddressId(addr.id);
+    setFormErrors({});
     setForm((prev) => ({
       ...prev,
-      customerName: addr.recipient_name || prev.customerName,
-      contactPhone: addr.phone || prev.contactPhone,
+      recipientName: addr.recipient_name || prev.recipientName,
+      phone: addr.phone || prev.phone,
       country: addr.country || 'Colombia',
       department: addr.department || '',
       city: addr.city || '',
@@ -105,59 +94,6 @@ export default function CheckoutPage() {
     };
   }, [user?.id]);
 
-  function handleChange(e) {
-    const { name, value } = e.target;
-    setForm((prev) => {
-      const next = { ...prev, [name]: value };
-      if (name === 'city' && CITY_COORDS[value]) {
-        next.latitude = CITY_COORDS[value][0];
-        next.longitude = CITY_COORDS[value][1];
-      }
-      return next;
-    });
-  }
-
-  function handleMapChange(lat, lng) {
-    setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }));
-  }
-
-  const handleCheckoutAddressResolved = useCallback((resolved) => {
-    setGeoNotice('');
-    setForm((prev) => ({
-      ...prev,
-      country: resolved.country || prev.country,
-      department: resolved.department || prev.department,
-      city: resolved.city || prev.city,
-      neighborhood: resolved.neighborhood || prev.neighborhood,
-      addressLine: resolved.addressLine || prev.addressLine,
-    }));
-  }, []);
-
-  async function handleLocateCheckoutAddress() {
-    setGeoNotice('');
-    setSearchingAddress(true);
-    try {
-      const result = await forwardGeocode({
-        addressLine: form.addressLine,
-        neighborhood: form.neighborhood,
-        city: form.city,
-        department: form.department,
-        country: form.country,
-      });
-      if (!result) {
-        setGeoNotice(
-          'No encontramos esa dirección exacta en el mapa. Agrega la ciudad o mueve el pin manualmente.'
-        );
-        return;
-      }
-      setForm((prev) => ({ ...prev, latitude: result.lat, longitude: result.lng }));
-    } catch (err) {
-      setGeoNotice(err.message || 'No pudimos ubicar la dirección en el mapa.');
-    } finally {
-      setSearchingAddress(false);
-    }
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -172,8 +108,20 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (form.contactPhone.trim().length < 7) {
-      setError('Ingresa un número de teléfono de contacto válido.');
+    const errs = {};
+    if (!form.addressLine?.trim() || form.addressLine.trim().length < 4) {
+      errs.addressLine = 'Ingresa tu dirección exacta.';
+    }
+    if (!form.neighborhood?.trim()) errs.neighborhood = 'Ingresa el barrio.';
+    if (!form.city?.trim()) errs.city = 'Ingresa la ciudad.';
+    if (!form.department?.trim()) errs.department = 'Ingresa el departamento.';
+    if (!form.recipientName?.trim()) errs.recipientName = 'Ingresa el nombre de quien recibe.';
+    if (!form.phone?.trim() || form.phone.trim().length < 7) {
+      errs.phone = 'Ingresa un teléfono de contacto válido.';
+    }
+    setFormErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError('Completa los campos obligatorios marcados con *.');
       return;
     }
 
@@ -183,9 +131,12 @@ export default function CheckoutPage() {
       const activeGatewayId =
         chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider || 'pending';
       const order = await createOrder({
-        customerName: form.customerName,
+        customerName: form.recipientName,
         customerEmail: form.customerEmail || user.email,
-        shippingAddress: form,
+        shippingAddress: {
+          ...form,
+          contactPhone: form.phone,
+        },
         paymentProvider: activeGatewayId,
         paymentReference: `ORD-${Date.now()}`,
         items,
@@ -196,7 +147,7 @@ export default function CheckoutPage() {
         orderNumber: order.order_number,
         serverVerifiedAmount: order.total,
         customerEmail: form.customerEmail || user.email,
-        customerName: form.customerName,
+        customerName: form.recipientName,
         selectedMethod: activeGatewayId,
       });
 
@@ -205,7 +156,10 @@ export default function CheckoutPage() {
       setCompletedOrder(order);
     } catch (err) {
       setError(
-        getFriendlyErrorMessage(err, 'No pudimos procesar tu pedido. Verifica tus datos e intenta de nuevo.')
+        getFriendlyErrorMessage(
+          err,
+          'No pudimos procesar tu pedido. Verifica tus datos e intenta de nuevo.'
+        )
       );
     } finally {
       setSubmitting(false);
@@ -306,9 +260,9 @@ export default function CheckoutPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <form noValidate onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Columna izquierda: Dirección + Mapa + Pago */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="space-y-6 lg:col-span-8">
           <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
             <div className="flex items-center justify-between gap-2 border-b border-[#E5E5E0] pb-4">
               <div className="flex items-center gap-2">
@@ -367,170 +321,18 @@ export default function CheckoutPage() {
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                  Nombre completo
-                </label>
-                <input
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  name="customerName"
-                  value={form.customerName}
-                  onChange={handleChange}
-                  placeholder="Laura Gómez"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                  Teléfono de contacto
-                </label>
-                <input
-                  required
-                  minLength={7}
-                  maxLength={30}
-                  name="contactPhone"
-                  value={form.contactPhone}
-                  onChange={handleChange}
-                  placeholder="+57 300 123 4567"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">País</label>
-                <input
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  name="country"
-                  value={form.country}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                  Departamento
-                </label>
-                <input
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  name="department"
-                  value={form.department}
-                  onChange={handleChange}
-                  placeholder="Cundinamarca / Antioquia"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">Ciudad</label>
-                <input
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  name="city"
-                  list="ciudades-principales"
-                  value={form.city}
-                  onChange={handleChange}
-                  placeholder="Bogotá"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-                <datalist id="ciudades-principales">
-                  {Object.keys(CITY_COORDS).map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">Barrio</label>
-                <input
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  name="neighborhood"
-                  value={form.neighborhood}
-                  onChange={handleChange}
-                  placeholder="Chapinero Alto / El Poblado"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <label className="block text-xs font-medium text-[#2D2D2D]/75">
-                    Dirección exacta (calle / carrera / número)
-                  </label>
-                  <button
-                    type="button"
-                    disabled={searchingAddress}
-                    onClick={handleLocateCheckoutAddress}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2D2D2D] underline underline-offset-4 hover:text-[#9CAF88] disabled:opacity-50"
-                  >
-                    {searchingAddress ? (
-                      <>
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Buscando...
-                      </>
-                    ) : (
-                      <>
-                        <Search className="h-3 w-3" />
-                        Ubicar dirección en el mapa
-                      </>
-                    )}
-                  </button>
-                </div>
-                <input
-                  required
-                  minLength={4}
-                  maxLength={180}
-                  name="addressLine"
-                  value={form.addressLine}
-                  onChange={handleChange}
-                  placeholder="Carrera 7 # 64 - 32"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                  Detalles adicionales (apto, torre, indicaciones de portería)
-                </label>
-                <input
-                  maxLength={250}
-                  name="addressDetails"
-                  value={form.addressDetails}
-                  onChange={handleChange}
-                  placeholder="Torre B, Apto 502. Dejar en portería si no estoy."
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Mapa interactivo */}
-            <div className="mt-6 space-y-2">
-              <label className="block text-xs font-medium text-[#2D2D2D]/75">
-                Confirma tu ubicación exacta en el mapa
-              </label>
-              {geoNotice && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{geoNotice}</span>
-                </div>
-              )}
-              <LocationMap
-                latitude={form.latitude}
-                longitude={form.longitude}
-                onChange={handleMapChange}
-                onAddressResolved={handleCheckoutAddressResolved}
-                draggable={true}
+            <div className="mt-5">
+              <AddressFormWithMap
+                value={form}
+                onChange={(next) => {
+                  setForm(next);
+                  setFormErrors({});
+                }}
+                errors={formErrors}
+                showLabelChips={false}
+                showDefaultCheckbox={false}
+                showActions={false}
+                mapHeightClass="h-[280px] sm:h-[340px] lg:h-[390px]"
               />
             </div>
           </section>
@@ -631,7 +433,7 @@ export default function CheckoutPage() {
         </div>
 
         {/* Columna derecha: Resumen de orden */}
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-4">
           <div className="sticky top-24 rounded-3xl border border-[#E5E5E0] bg-white p-6">
             <h2 className="text-base font-semibold text-[#2D2D2D]">Resumen del Pedido</h2>
 

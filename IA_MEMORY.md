@@ -24,12 +24,10 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
   - Los pedidos se crean mediante la función RPC `public.create_order`, que valida precios reales desde `public.products`, verifica stock por talla y descuenta inventario atómicamente en el servidor.
 - **Pagos desacoplados:**
   - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
-- **Mapas Interactivos (`LocationMap.jsx` y `geocodingService.js`):**
-  - Capa base estándar gratuita de **OpenStreetMap** (`tile.openstreetmap.org`, sin API key en Vercel) con filtro CSS suave (`.leaflet-tile-pane`), marcador personalizado (`#2D2D2D` / `#9CAF88`) e indicador flotante al arrastrar el pin.
-  - Sincronización bidireccional con **Nominatim (OpenStreetMap)** en `/cuenta?section=direcciones` y `/checkout`:
-    - Limpieza automática de prefijos administrativos de Colombia (`Perímetro Urbano `, `Municipio de `, `Distrito Especial de `, `Comuna 14 - `, `Localidad de `) priorizando `neighbourhood` sobre `suburb` cuando es comuna.
-    - Buscador autocomplete integrado encima del mapa (`debounce` 400 ms, `countrycodes=co`) junto al botón *"Usar mi ubicación"* (sin tapar la atribución de Leaflet).
-    - Geocodificación directa (*"Ubicar dirección en el mapa"*) e inversa (`map.flyTo` zoom 16), sin valores fijos de `Cundinamarca`/`Bogotá`.
+- **Mapas Interactivos (`LocationMap.jsx`, `AddressFormWithMap.jsx` y `geocodingService.js`):**
+  - Capa base gratuita de **OpenStreetMap** (`tile.openstreetmap.org`, sin API key en Vercel) con filtro CSS suave (`.leaflet-tile-pane`), marcador personalizado (`#2D2D2D` / `#9CAF88`) y confirmación limpia (*"Ubicación fijada en el mapa ✓"*) ocultando coordenadas crudas al cliente.
+  - Componente compartido **Mapa Primero** (`AddressFormWithMap.jsx`) usado en `/cuenta?section=direcciones` y `/checkout`, dividido en 2 bloques (*1. Detalles de la dirección* y *2. Quién recibe* con chips `Casa`/`Oficina`/`Otro`) y validación inline de campos `*`.
+  - Normalización de nomenclatura colombiana (`#`, `cra`/`kr` → `Carrera`, `cll`/`cl` → `Calle`, `diag` → `Diagonal`, `transv` → `Transversal`) y **búsqueda en cascada** (`forwardGeocodeCascade` en 4 niveles con `debounce` de 800 ms + aviso amable si cae en barrio/ciudad).
 - **Enrutamiento y Navegación SPA:**
   - `vercel.json` redirige cualquier ruta interna (`/(.*)`) a `/index.html` para evitar 404 en recargas en Vercel.
   - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.

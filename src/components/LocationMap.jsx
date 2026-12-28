@@ -1,8 +1,12 @@
 import L from 'leaflet';
-import { AlertCircle, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { reverseGeocode, searchMapSuggestions } from '../services/geocodingService';
+import {
+  forwardGeocodeCascade,
+  reverseGeocode,
+  searchMapSuggestions,
+} from '../services/geocodingService';
 
 const customPinIcon = L.divIcon({
   className: 'custom-nube-pin',
@@ -28,15 +32,16 @@ const customPinIcon = L.divIcon({
 
 function FlyToLocation({ lat, lng, zoom }) {
   const map = useMap();
-  const prevRef = useRef({ lat, lng });
+  const prevRef = useRef({ lat, lng, zoom });
 
   useEffect(() => {
     const moved =
       Math.abs(prevRef.current.lat - lat) > 0.00001 ||
-      Math.abs(prevRef.current.lng - lng) > 0.00001;
+      Math.abs(prevRef.current.lng - lng) > 0.00001 ||
+      prevRef.current.zoom !== zoom;
     if (moved) {
       map.flyTo([lat, lng], zoom, { duration: 0.85 });
-      prevRef.current = { lat, lng };
+      prevRef.current = { lat, lng, zoom };
     }
   }, [lat, lng, zoom, map]);
 
@@ -83,6 +88,9 @@ function DraggableMarker({ position, draggable, onPositionChange, popupText }) {
 export default function LocationMap({
   latitude = 4.711,
   longitude = -74.0721,
+  zoomLevel = 15,
+  externalNotice = '',
+  syncingFromForm = false,
   onChange,
   onAddressResolved,
   draggable = true,
@@ -93,9 +101,11 @@ export default function LocationMap({
   const [locatingGps, setLocatingGps] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
   const [mapNotice, setMapNotice] = useState('');
-  const [targetZoom, setTargetZoom] = useState(15);
+  const [internalZoom, setInternalZoom] = useState(zoomLevel);
 
-  // Buscador autocomplete en el mapa (Colombia)
+  const effectiveZoom = zoomLevel !== 15 ? zoomLevel : internalZoom;
+
+  // Buscador autocomplete en el mapa (Colombia, soporta #)
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [searchingPlace, setSearchingPlace] = useState(false);
@@ -140,7 +150,7 @@ export default function LocationMap({
           onAddressResolved(resolved);
         } catch (err) {
           if (err?.name !== 'AbortError') {
-            setMapNotice('Ubicación marcada en el mapa. Puedes completar los campos manualmente.');
+            setMapNotice('Ubicación marcada en el mapa. Puedes ajustar los campos manualmente.');
           }
         } finally {
           setResolvingAddress(false);
@@ -193,11 +203,37 @@ export default function LocationMap({
     }, 400);
   }
 
+  async function handleSearchKeyDown(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (suggestions.length > 0) {
+      handlePickSuggestion(suggestions[0]);
+      return;
+    }
+    if (searchQuery.trim().length < 3) return;
+    setSearchingPlace(true);
+    setDropdownOpen(false);
+    try {
+      const hit = await forwardGeocodeCascade({ addressLine: searchQuery });
+      if (hit) {
+        setInternalZoom(hit.zoom || 16);
+        if (onChange) onChange(hit.lat, hit.lng);
+        if (onAddressResolved && hit.resolvedAddress) {
+          onAddressResolved(hit.resolvedAddress);
+        }
+      } else {
+        setMapNotice('No encontramos esa dirección. Intenta añadir la ciudad o arrastra el pin.');
+      }
+    } finally {
+      setSearchingPlace(false);
+    }
+  }
+
   function handlePickSuggestion(item) {
     setSearchQuery(item.title);
     setDropdownOpen(false);
     setSuggestions([]);
-    setTargetZoom(16);
+    setInternalZoom(16);
     setMapNotice('');
     if (onChange) onChange(item.lat, item.lng);
     if (onAddressResolved && item.resolvedAddress) {
@@ -216,7 +252,7 @@ export default function LocationMap({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude: lat, longitude: lng } = pos.coords;
-        setTargetZoom(16);
+        setInternalZoom(16);
         setLocatingGps(false);
         if (onChange) onChange(lat, lng);
         triggerReverseGeocode(lat, lng, true);
@@ -237,9 +273,12 @@ export default function LocationMap({
     );
   }
 
+  const displayedNotice = mapNotice || externalNotice;
+  const isBusy = resolvingAddress || syncingFromForm;
+
   return (
     <div className="space-y-2.5">
-      {/* Barra superior limpia: Buscador autocomplete + Usar mi ubicación (sin tapar atribución Leaflet) */}
+      {/* Barra superior unificada: Buscador + Usar mi ubicación */}
       {draggable && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div ref={searchBoxRef} className="relative flex-1">
@@ -249,7 +288,8 @@ export default function LocationMap({
               value={searchQuery}
               onFocus={() => setDropdownOpen(true)}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Buscar dirección, barrio o punto de referencia en Colombia..."
+              onKeyDown={handleSearchKeyDown}
+              placeholder="Buscar dirección (ej. Cra 48A #111-12, Medellín)..."
               className="min-h-[40px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2 pl-9 pr-9 text-xs text-[#2D2D2D] placeholder:text-[#2D2D2D]/45 transition-colors focus:border-[#D4C5B9] focus:bg-white focus:outline-none"
             />
             {searchingPlace ? (
@@ -276,7 +316,7 @@ export default function LocationMap({
                   <p className="px-4 py-3 text-xs text-[#2D2D2D]/55">Buscando ubicaciones...</p>
                 ) : suggestions.length === 0 ? (
                   <p className="px-4 py-3 text-xs text-[#2D2D2D]/55">
-                    Sin resultados. Intenta incluir la ciudad (ej. &ldquo;El Poblado, Medellín&rdquo;).
+                    Presiona Enter para buscar o añade la ciudad (ej. &ldquo;El Poblado, Medellín&rdquo;).
                   </p>
                 ) : (
                   <ul className="divide-y divide-[#E5E5E0]/70">
@@ -340,7 +380,7 @@ export default function LocationMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FlyToLocation lat={position[0]} lng={position[1]} zoom={targetZoom} />
+          <FlyToLocation lat={position[0]} lng={position[1]} zoom={effectiveZoom} />
           <DraggableMarker
             position={position}
             draggable={draggable}
@@ -349,29 +389,31 @@ export default function LocationMap({
           />
         </MapContainer>
 
-        {resolvingAddress && (
+        {isBusy && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white/95 px-3.5 py-1.5 text-[11px] font-medium text-[#2D2D2D] shadow-sm backdrop-blur-sm">
             <Loader2 className="h-3 w-3 animate-spin text-[#9CAF88]" />
-            Actualizando dirección...
+            Actualizando ubicación...
           </div>
         )}
       </div>
 
+      {/* Confirmación limpia sin coordenadas crudas */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2D2D2D]/60">
         <span>
           {draggable
-            ? 'Arrastra el pin, haz clic en el mapa o busca tu dirección arriba.'
-            : 'Ubicación exacta registrada para el envío.'}
+            ? 'Arrastra el pin o haz clic en el mapa para afinar el punto exacto.'
+            : 'Ubicación confirmada para el envío.'}
         </span>
-        <span className="font-mono">
-          {position[0].toFixed(5)}, {position[1].toFixed(5)}
+        <span className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]">
+          <CheckCircle2 className="h-3.5 w-3.5 text-[#9CAF88]" />
+          Ubicación fijada en el mapa
         </span>
       </div>
 
-      {mapNotice && (
+      {displayedNotice && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{mapNotice}</span>
+          <span>{displayedNotice}</span>
         </div>
       )}
     </div>
