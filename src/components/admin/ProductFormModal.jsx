@@ -1,6 +1,6 @@
 import { Plus, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { AVAILABLE_SIZES, PRODUCT_CATEGORIES } from '../../data/mockProducts';
+import { AVAILABLE_SIZES, PRODUCT_CATEGORIES } from '../../constants/catalog';
 import { uploadProductImages } from '../../services/productService';
 import { getFriendlyErrorMessage } from '../../utils/security';
 

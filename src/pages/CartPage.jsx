@@ -39,17 +39,22 @@ export default function CartPage() {
   } = useCart();
 
   const [couponInput, setCouponInput] = useState('');
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
 
   useEffect(() => {
     let active = true;
-    getProducts().then(({ data }) => {
-      if (!active) return;
-      const inCartIds = new Set(items.map((i) => i.productId));
-      const recs = data.filter((p) => !inCartIds.has(p.id)).slice(0, 4);
-      setRecommendations(recs.length > 0 ? recs : data.slice(0, 4));
-    });
+    getProducts()
+      .then(({ data }) => {
+        if (!active) return;
+        const inCartIds = new Set(items.map((i) => i.productId));
+        const recs = data.filter((p) => !inCartIds.has(p.id)).slice(0, 4);
+        setRecommendations(recs.length > 0 ? recs : data.slice(0, 4));
+      })
+      .catch(() => {
+        if (active) setRecommendations([]);
+      });
     return () => {
       active = false;
     };
@@ -60,10 +65,12 @@ export default function CartPage() {
     100
   );
 
-  function handleApplyCoupon(e) {
+  async function handleApplyCoupon(e) {
     e.preventDefault();
-    const res = applyCoupon(couponInput);
+    setApplyingCoupon(true);
+    const res = await applyCoupon(couponInput);
     setCouponFeedback(res);
+    setApplyingCoupon(false);
     if (res.ok) setCouponInput('');
   }
 
@@ -317,14 +324,15 @@ export default function CartPage() {
                   type="text"
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
-                  placeholder="Ej. BIENVENIDA10"
+                  placeholder="Ingresa tu código de cupón"
                   className="min-h-[42px] flex-1 rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 text-xs uppercase tracking-wider text-[#2D2D2D] focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl border border-[#2D2D2D] px-4 text-xs font-medium text-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
+                  disabled={applyingCoupon}
+                  className="rounded-xl border border-[#2D2D2D] px-4 text-xs font-medium text-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:opacity-50"
                 >
-                  Aplicar
+                  {applyingCoupon ? '...' : 'Aplicar'}
                 </button>
               </div>
               {appliedCoupon && (

@@ -440,16 +440,40 @@ INSERT INTO public.store_settings (key)
 VALUES ('general')
 ON CONFLICT (key) DO NOTHING;
 
+-- 6E. Favoritos de usuario (user_favorites)
+CREATE TABLE IF NOT EXISTS public.user_favorites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, product_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_favorites_user_id
+  ON public.user_favorites (user_id, created_at DESC);
+
+-- 6F. Cupones de descuento reales (coupons)
+CREATE TABLE IF NOT EXISTS public.coupons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code text UNIQUE NOT NULL CHECK (char_length(trim(code)) BETWEEN 3 AND 40),
+  discount_percent integer NOT NULL CHECK (discount_percent BETWEEN 1 AND 90),
+  min_subtotal numeric(12, 2) NOT NULL DEFAULT 0 CHECK (min_subtotal >= 0),
+  is_active boolean NOT NULL DEFAULT true,
+  expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.products, public.product_reviews, public.store_settings TO anon, authenticated;
-GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings TO authenticated;
+GRANT SELECT ON public.products, public.product_reviews, public.store_settings, public.coupons TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings, public.coupons TO authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, UPDATE ON public.orders TO authenticated;
 GRANT SELECT ON public.order_items TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_addresses TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_payment_methods TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.user_favorites TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
@@ -459,6 +483,8 @@ ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_payment_methods ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.store_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coupons ENABLE ROW LEVEL SECURITY;
 
 -- PROFILES
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
@@ -635,6 +661,51 @@ CREATE POLICY "Admins can update store settings"
 DROP POLICY IF EXISTS "Admins can delete store settings" ON public.store_settings;
 CREATE POLICY "Admins can delete store settings"
   ON public.store_settings FOR DELETE
+  TO authenticated
+  USING (private.is_admin());
+
+-- USER_FAVORITES (cada usuario solo gestiona sus propios favoritos)
+DROP POLICY IF EXISTS "Users read own favorites" ON public.user_favorites;
+CREATE POLICY "Users read own favorites"
+  ON public.user_favorites FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users insert own favorites" ON public.user_favorites;
+CREATE POLICY "Users insert own favorites"
+  ON public.user_favorites FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users delete own favorites" ON public.user_favorites;
+CREATE POLICY "Users delete own favorites"
+  ON public.user_favorites FOR DELETE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+-- COUPONS (lectura pública de cupones activos; CRUD solo admin)
+DROP POLICY IF EXISTS "Anyone can view active coupons" ON public.coupons;
+CREATE POLICY "Anyone can view active coupons"
+  ON public.coupons FOR SELECT
+  TO anon, authenticated
+  USING (is_active = true OR private.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage coupons insert" ON public.coupons;
+CREATE POLICY "Admins manage coupons insert"
+  ON public.coupons FOR INSERT
+  TO authenticated
+  WITH CHECK (private.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage coupons update" ON public.coupons;
+CREATE POLICY "Admins manage coupons update"
+  ON public.coupons FOR UPDATE
+  TO authenticated
+  USING (private.is_admin())
+  WITH CHECK (private.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage coupons delete" ON public.coupons;
+CREATE POLICY "Admins manage coupons delete"
+  ON public.coupons FOR DELETE
   TO authenticated
   USING (private.is_admin());
 

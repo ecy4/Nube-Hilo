@@ -1,7 +1,7 @@
 import { Clock, Search, Tag, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { POPULAR_SEARCH_TAGS } from '../data/mockProducts';
+import { POPULAR_SEARCH_TAGS } from '../constants/catalog';
 import { formatPrice } from '../utils/formatters';
 import {
   clearRecentSearches,

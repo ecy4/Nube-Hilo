@@ -2,7 +2,7 @@ import { AlertCircle, Lock, MessageSquare, Star, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { AVAILABLE_SIZES } from '../data/mockProducts';
+import { AVAILABLE_SIZES } from '../constants/catalog';
 import {
   createProductReview,
   deleteProductReview,
@@ -31,8 +31,8 @@ function StarRow({ value, size = 'h-3.5 w-3.5' }) {
 export default function ProductReviews({ productId }) {
   const { isAuthenticated, isAdmin, user, profile } = useAuth();
   const [reviews, setReviews] = useState([]);
-  const [source, setSource] = useState('supabase');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [rating, setRating] = useState(5);
   const [sizeBought, setSizeBought] = useState('M');
@@ -44,10 +44,15 @@ export default function ProductReviews({ productId }) {
   useEffect(() => {
     let active = true;
     getProductReviews(productId)
-      .then(({ data, source: dataSource }) => {
+      .then((data) => {
         if (!active) return;
         setReviews(data);
-        setSource(dataSource);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'No pudimos cargar las reseñas.'));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -101,7 +106,7 @@ export default function ProductReviews({ productId }) {
   async function handleDelete(reviewId) {
     setError('');
     try {
-      await deleteProductReview(reviewId, productId);
+      await deleteProductReview(reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     } catch (err) {
       setError(getFriendlyErrorMessage(err, 'No pudimos eliminar el comentario.'));
@@ -133,10 +138,10 @@ export default function ProductReviews({ productId }) {
         </div>
       </div>
 
-      {source === 'demo' && (
-        <div className="mt-4 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-2.5 text-xs text-[#2D2D2D]/75">
-          Modo demostración local: las reseñas mostradas son de ejemplo. Conecta Supabase y ejecuta{' '}
-          <code>supabase/schema.sql</code> para persistir comentarios reales.
+      {loadError && (
+        <div className="mt-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
         </div>
       )}
 

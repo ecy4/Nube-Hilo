@@ -1,88 +1,18 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
-const SETTINGS_CACHE_KEY = 'nube_hilo_store_settings_v1';
-
-const DEFAULT_PAYMENT_METHODS = [
-  {
-    id: 'wompi',
-    label: 'Wompi',
-    enabled: true,
-    description: 'Tarjetas, PSE, Nequi y Bancolombia',
-  },
-  {
-    id: 'mercadopago',
-    label: 'Mercado Pago',
-    enabled: true,
-    description: 'Pagos con tarjeta o saldo Mercado Pago',
-  },
-  {
-    id: 'pse',
-    label: 'PSE',
-    enabled: true,
-    description: 'Débito directo desde tu banco en Colombia',
-  },
-  {
-    id: 'nequi',
-    label: 'Nequi',
-    enabled: true,
-    description: 'Pago rápido desde tu cuenta Nequi',
-  },
-  {
-    id: 'daviplata',
-    label: 'Daviplata',
-    enabled: true,
-    description: 'Pago desde tu celular con Daviplata',
-  },
-  {
-    id: 'cards',
-    label: 'Tarjetas Débito / Crédito',
-    enabled: true,
-    description: 'Visa, Mastercard y American Express',
-  },
-  {
-    id: 'cash_on_delivery',
-    label: 'Pago contra entrega',
-    enabled: false,
-    description: 'Paga en efectivo al recibir tu pedido',
-  },
-  {
-    id: 'bank_transfer',
-    label: 'Transferencia bancaria',
-    enabled: false,
-    description: 'Transferencia directa con comprobante',
-  },
-];
-
-const DEFAULT_SETTINGS = {
-  payment_methods: DEFAULT_PAYMENT_METHODS,
+const EMPTY_SETTINGS = {
+  payment_methods: [],
   free_shipping_threshold: 150000,
   whatsapp_number: '',
 };
 
-function loadCachedSettings() {
-  try {
-    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return {
-      payment_methods:
-        Array.isArray(parsed.payment_methods) && parsed.payment_methods.length > 0
-          ? parsed.payment_methods
-          : DEFAULT_PAYMENT_METHODS,
-      free_shipping_threshold: Number(parsed.free_shipping_threshold) || 150000,
-      whatsapp_number: parsed.whatsapp_number || '',
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
 const StoreSettingsContext = createContext(null);
 
 export function StoreSettingsProvider({ children }) {
-  const [settings, setSettings] = useState(loadCachedSettings);
+  const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [loading, setLoading] = useState(Boolean(isSupabaseConfigured && supabase));
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return undefined;
@@ -93,21 +23,18 @@ export function StoreSettingsProvider({ children }) {
       .select('payment_methods, free_shipping_threshold, whatsapp_number')
       .eq('key', 'general')
       .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active || error || !data) return;
-        const normalized = {
-          payment_methods:
-            Array.isArray(data.payment_methods) && data.payment_methods.length > 0
-              ? data.payment_methods
-              : DEFAULT_PAYMENT_METHODS,
-          free_shipping_threshold: Number(data.free_shipping_threshold) || 150000,
-          whatsapp_number: data.whatsapp_number || '',
-        };
-        setSettings(normalized);
-        try {
-          localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(normalized));
-        } catch {
-          // Ignorar
+      .then(({ data, error: fetchError }) => {
+        if (!active) return;
+        if (fetchError) {
+          setError(fetchError.message);
+          return;
+        }
+        if (data) {
+          setSettings({
+            payment_methods: Array.isArray(data.payment_methods) ? data.payment_methods : [],
+            free_shipping_threshold: Number(data.free_shipping_threshold) || 0,
+            whatsapp_number: data.whatsapp_number || '',
+          });
         }
       })
       .finally(() => {
@@ -120,45 +47,53 @@ export function StoreSettingsProvider({ children }) {
   }, []);
 
   async function saveStoreSettings(nextSettings) {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase no está configurado.');
+    }
+
     const normalized = {
       payment_methods: nextSettings.payment_methods,
       free_shipping_threshold: Math.max(0, Number(nextSettings.free_shipping_threshold) || 0),
       whatsapp_number: String(nextSettings.whatsapp_number || '').trim(),
     };
 
-    if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('store_settings').upsert(
+    const { data, error: upsertError } = await supabase
+      .from('store_settings')
+      .upsert(
         {
           key: 'general',
           ...normalized,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'key' }
-      );
-      if (error) throw error;
-    }
+      )
+      .select('payment_methods, free_shipping_threshold, whatsapp_number')
+      .single();
 
-    setSettings(normalized);
-    try {
-      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(normalized));
-    } catch {
-      // Ignorar
-    }
-    return normalized;
+    if (upsertError) throw upsertError;
+
+    const saved = {
+      payment_methods: Array.isArray(data.payment_methods) ? data.payment_methods : [],
+      free_shipping_threshold: Number(data.free_shipping_threshold) || 0,
+      whatsapp_number: data.whatsapp_number || '',
+    };
+    setSettings(saved);
+    return saved;
   }
 
   const value = useMemo(() => {
     const enabledPaymentMethods = (settings.payment_methods || []).filter((m) => m.enabled);
     return {
       settings,
-      paymentMethods: settings.payment_methods || DEFAULT_PAYMENT_METHODS,
+      paymentMethods: settings.payment_methods || [],
       enabledPaymentMethods,
       freeShippingThreshold: settings.free_shipping_threshold ?? 150000,
       whatsappNumber: settings.whatsapp_number || '',
       loading,
+      error,
       saveStoreSettings,
     };
-  }, [settings, loading]);
+  }, [settings, loading, error]);
 
   return (
     <StoreSettingsContext.Provider value={value}>

@@ -1,26 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { validateCouponCode } from '../services/couponService';
+import { useStoreSettings } from './StoreSettingsContext';
 
 const STORAGE_KEY = 'nube_hilo_cart_v1';
 const SAVED_KEY = 'nube_hilo_saved_v1';
-const COUPON_KEY = 'nube_hilo_coupon_v1';
-
-const FREE_SHIPPING_THRESHOLD = 150000;
 const FLAT_SHIPPING_COST = 12000;
-
-const AVAILABLE_COUPONS = {
-  BIENVENIDA10: {
-    code: 'BIENVENIDA10',
-    percent: 10,
-    minSubtotal: 0,
-    label: '10% de descuento de bienvenida',
-  },
-  NUBE15: {
-    code: 'NUBE15',
-    percent: 15,
-    minSubtotal: 200000,
-    label: '15% en compras desde $200.000',
-  },
-};
 
 const CartContext = createContext(null);
 
@@ -34,16 +18,17 @@ function loadStorage(key, fallback) {
 }
 
 export function CartProvider({ children }) {
+  const { freeShippingThreshold } = useStoreSettings();
   const [items, setItems] = useState(() => loadStorage(STORAGE_KEY, []));
   const [savedItems, setSavedItems] = useState(() => loadStorage(SAVED_KEY, []));
-  const [appliedCoupon, setAppliedCoupon] = useState(() => loadStorage(COUPON_KEY, null));
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      // Ignorar errores de almacenamiento privado
+      // Ignorar
     }
   }, [items]);
 
@@ -54,18 +39,6 @@ export function CartProvider({ children }) {
       // Ignorar
     }
   }, [savedItems]);
-
-  useEffect(() => {
-    try {
-      if (appliedCoupon) {
-        localStorage.setItem(COUPON_KEY, JSON.stringify(appliedCoupon));
-      } else {
-        localStorage.removeItem(COUPON_KEY);
-      }
-    } catch {
-      // Ignorar
-    }
-  }, [appliedCoupon]);
 
   function addToCart(product, { size, color, quantity = 1, openBag = true }) {
     const key = `${product.id}_${size}_${color || 'default'}`;
@@ -159,24 +132,21 @@ export function CartProvider({ children }) {
     setSavedItems((prev) => prev.filter((i) => i.key !== key));
   }
 
-  function applyCoupon(rawCode) {
-    const code = String(rawCode || '').trim().toUpperCase();
-    if (!code) {
-      return { ok: false, message: 'Ingresa un código de cupón.' };
-    }
-    const found = AVAILABLE_COUPONS[code];
-    if (!found) {
-      return { ok: false, message: 'Cupón no válido. Prueba con BIENVENIDA10.' };
-    }
+  async function applyCoupon(rawCode) {
     const currentSubtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-    if (currentSubtotal < found.minSubtotal) {
+    try {
+      const verified = await validateCouponCode(rawCode, currentSubtotal);
+      setAppliedCoupon(verified);
+      return {
+        ok: true,
+        message: `Cupón ${verified.code} aplicado (-${verified.percent}%).`,
+      };
+    } catch (err) {
       return {
         ok: false,
-        message: `Este cupón requiere una compra mínima de $${found.minSubtotal.toLocaleString('es-CO')}.`,
+        message: err.message || 'No se pudo validar el cupón en Supabase.',
       };
     }
-    setAppliedCoupon(found);
-    return { ok: true, message: `Cupón ${found.code} aplicado (${found.label}).` };
   }
 
   function removeCoupon() {
@@ -189,6 +159,7 @@ export function CartProvider({ children }) {
   }
 
   const summary = useMemo(() => {
+    const threshold = Number(freeShippingThreshold) || 150000;
     const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
     const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
@@ -200,11 +171,9 @@ export function CartProvider({ children }) {
     const discountedSubtotal = Math.max(subtotal - discountAmount, 0);
 
     const shippingCost =
-      discountedSubtotal === 0 || discountedSubtotal >= FREE_SHIPPING_THRESHOLD
-        ? 0
-        : FLAT_SHIPPING_COST;
+      discountedSubtotal === 0 || discountedSubtotal >= threshold ? 0 : FLAT_SHIPPING_COST;
     const total = discountedSubtotal + shippingCost;
-    const missingForFreeShipping = Math.max(FREE_SHIPPING_THRESHOLD - discountedSubtotal, 0);
+    const missingForFreeShipping = Math.max(threshold - discountedSubtotal, 0);
 
     return {
       totalItems,
@@ -213,9 +182,9 @@ export function CartProvider({ children }) {
       shippingCost,
       total,
       missingForFreeShipping,
-      freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+      freeShippingThreshold: threshold,
     };
-  }, [items, appliedCoupon]);
+  }, [items, appliedCoupon, freeShippingThreshold]);
 
   const value = {
     items,

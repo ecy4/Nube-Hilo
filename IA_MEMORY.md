@@ -35,8 +35,10 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
   - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.
   - Ruta comodín `path="*"` renderiza `NotFoundPage.jsx` (404 elegante con enlaces a `/` y `/search`).
   - Filtros del catálogo (`q`, `category`, `sort`, `max`) y pestañas de `/admin` (`tab`) sincronizados mediante `useSearchParams` para soporte real de los botones Atrás / Adelante del navegador.
-- **Modo Demo / Fallback:**
-  - Si `.env` no está configurado aún, `productService.js` carga `MOCK_PRODUCTS` con fotografía editorial verificada en paleta neutra (crema, arena, blanco, salvia y carbón).
+- **Persistencia 100% real en Supabase (Cero Mocks):**
+  - Se eliminó `src/data/mockProducts.js`, reseñas demo, cupones hardcodeados, simulación de pagos aprobados y fallbacks de `localStorage` para entidades de base de datos.
+  - Todas las entidades (`products`, `product_reviews`, `orders`, `order_items`, `profiles`, `user_addresses`, `user_payment_methods`, `user_favorites`, `store_settings`, `coupons`) se consultan y persisten directamente en Supabase (PostgreSQL + RLS + Storage).
+  - Si una tabla está vacía, se muestra un estado vacío limpio (con acceso a `/admin` para crear la primera prenda); si hay error de conexión/RLS, se muestra el error real en la UI.
 
 ## 4. Estructura de Módulos (`src/`)
 - `src/lib/supabase.js` — Cliente Supabase y bandera `isSupabaseConfigured`.
@@ -74,7 +76,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Buscador inteligente con `tags` (índice GIN), autocompletado, historial y etiquetas populares en desplegable al hacer foco; barra minimalista estilo COS/Zara sobre `#FAF9F6` con pestañas de categorías y popover/drawer de filtros (precio, talla, color, etiquetas) sincronizado con URL (`q`, `category`, `tag`, `size`, `color`, `max`, `sort`)
 - [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
 - [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
-- [x] Configuración global de pagos (`public.store_settings` con RLS admin), pestaña *Configuración / Pagos* en `/admin`, guía de tallas dinámica CO y acciones de producto (*Comprar ahora*, favoritos, compartir WhatsApp/enlace y slugs amigables)
+- [x] Eliminación total de mocks, datos demo y pagos simulados; persistencia 100% real en Supabase (`user_favorites`, `coupons`, `store_settings`, `products`, `product_reviews`, `orders`)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

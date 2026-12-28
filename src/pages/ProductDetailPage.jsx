@@ -25,7 +25,7 @@ import SizeGuideModal from '../components/SizeGuideModal';
 import { useCart } from '../context/CartContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 import { useWishlist } from '../context/WishlistContext';
-import { PRODUCT_CARE_DEFAULTS } from '../data/mockProducts';
+import { PRODUCT_CARE_DEFAULTS } from '../constants/catalog';
 import { getProductById, getRelatedProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
@@ -448,7 +448,12 @@ export default function ProductDetailPage() {
 
                 <button
                   type="button"
-                  onClick={() => toggleFavorite(product)}
+                  onClick={async () => {
+                    const res = await toggleFavorite(product);
+                    if (res?.requiresAuth) {
+                      navigate(`/auth?redirect=${encodeURIComponent(`/producto/${product.slug || product.id}`)}`);
+                    }
+                  }}
                   aria-label={favorited ? 'Quitar de favoritos' : 'Guardar en favoritos'}
                   title={favorited ? 'Quitar de favoritos' : 'Guardar en favoritos'}
                   className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-colors ${

@@ -20,6 +20,7 @@ import { useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import ProductFormModal from '../components/admin/ProductFormModal';
 import { useStoreSettings } from '../context/StoreSettingsContext';
+import { createCoupon, deleteCoupon, getAllCoupons } from '../services/couponService';
 import { getAllOrders, updateOrderStatus } from '../services/orderService';
 import {
   createProduct,
@@ -49,6 +50,16 @@ export default function AdminDashboard() {
   const [customMethodDesc, setCustomMethodDesc] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsFeedback, setSettingsFeedback] = useState('');
+  const [coupons, setCoupons] = useState([]);
+  const [newCouponCode, setNewCouponCode] = useState('');
+  const [newCouponPercent, setNewCouponPercent] = useState(10);
+  const [newCouponMin, setNewCouponMin] = useState(0);
+
+  useEffect(() => {
+    setDraftMethods(settings.payment_methods || []);
+    setDraftFreeShipping(settings.free_shipping_threshold ?? 150000);
+    setDraftWhatsapp(settings.whatsapp_number || '');
+  }, [settings]);
 
   function setTab(nextTab) {
     if (nextTab === 'overview') {
@@ -86,11 +97,16 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getProducts({ includeInactive: true }), getAllOrders()])
-      .then(([{ data: prodList }, orderList]) => {
+    Promise.all([
+      getProducts({ includeInactive: true }),
+      getAllOrders(),
+      getAllCoupons().catch(() => []),
+    ])
+      .then(([{ data: prodList }, orderList, couponList]) => {
         if (!active) return;
         setProducts(prodList);
         setOrders(orderList);
+        setCoupons(couponList);
       })
       .catch((err) => {
         if (active) {
@@ -235,6 +251,34 @@ export default function AdminDashboard() {
       );
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function handleCreateCoupon(e) {
+    e.preventDefault();
+    setActionError('');
+    try {
+      const created = await createCoupon({
+        code: newCouponCode,
+        discountPercent: newCouponPercent,
+        minSubtotal: newCouponMin,
+      });
+      setCoupons((prev) => [created, ...prev]);
+      setNewCouponCode('');
+      setNewCouponPercent(10);
+      setNewCouponMin(0);
+    } catch (err) {
+      setActionError(getFriendlyErrorMessage(err, 'No se pudo crear el cupón.'));
+    }
+  }
+
+  async function handleDeleteCoupon(id) {
+    setActionError('');
+    try {
+      await deleteCoupon(id);
+      setCoupons((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      setActionError(getFriendlyErrorMessage(err, 'No se pudo eliminar el cupón.'));
     }
   }
 
@@ -748,6 +792,72 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </form>
+
+              {/* Gestión real de cupones en Supabase */}
+              <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
+                <h3 className="text-sm font-semibold text-[#2D2D2D]">
+                  Cupones de descuento (Supabase)
+                </h3>
+                <form
+                  onSubmit={handleCreateCoupon}
+                  className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4"
+                >
+                  <input
+                    required
+                    value={newCouponCode}
+                    onChange={(e) => setNewCouponCode(e.target.value)}
+                    placeholder="Código de cupón"
+                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs uppercase focus:border-[#2D2D2D] focus:outline-none"
+                  />
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={newCouponPercent}
+                    onChange={(e) => setNewCouponPercent(e.target.value)}
+                    placeholder="% Descuento"
+                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={newCouponMin}
+                    onChange={(e) => setNewCouponMin(e.target.value)}
+                    placeholder="Compra mínima COP"
+                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#2D2D2D] px-4 text-xs font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Crear cupón
+                  </button>
+                </form>
+
+                {coupons.length > 0 && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {coupons.map((c) => (
+                      <span
+                        key={c.id}
+                        className="inline-flex items-center gap-2 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3 py-1.5 text-xs text-[#2D2D2D]"
+                      >
+                        <strong>{c.code}</strong> (-{c.discount_percent}%)
+                        {Number(c.min_subtotal) > 0 && ` • mín ${formatPrice(c.min_subtotal)}`}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCoupon(c.id)}
+                          className="text-[#2D2D2D]/45 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
           )}
         </>

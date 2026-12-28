@@ -79,9 +79,12 @@ export default function ProductCard({ product }) {
 
         <button
           type="button"
-          onClick={(e) => {
+          onClick={async (e) => {
             e.stopPropagation();
-            toggleFavorite(product);
+            const res = await toggleFavorite(product);
+            if (res?.requiresAuth) {
+              navigate(`/auth?redirect=${encodeURIComponent(detailPath)}`);
+            }
           }}
           aria-label={favorited ? 'Quitar de favoritos' : 'Agregar a favoritos'}
           className={`absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition-all ${

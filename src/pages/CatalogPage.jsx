@@ -1,4 +1,4 @@
-import { ArrowDownRight, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { AlertCircle, ArrowDownRight, Plus, ShoppingBag, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
@@ -8,10 +8,11 @@ import {
   AVAILABLE_SIZES,
   HERO_EDITORIAL_IMAGE,
   PRODUCT_CATEGORIES,
-} from '../data/mockProducts';
+} from '../constants/catalog';
 import { getProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
 import { matchesProductSearch, normalizeSearchText } from '../utils/search';
+import { getFriendlyErrorMessage } from '../utils/security';
 
 const DEFAULT_MAX_PRICE = 350000;
 const FILTER_PANEL_TAGS = [
@@ -26,7 +27,7 @@ const FILTER_PANEL_TAGS = [
 export default function CatalogPage({ autoFocusSearch = false }) {
   const { isAdmin } = useAuth();
   const [products, setProducts] = useState([]);
-  const [source, setSource] = useState('supabase');
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -62,12 +63,25 @@ export default function CatalogPage({ autoFocusSearch = false }) {
 
   useEffect(() => {
     let active = true;
-    getProducts().then(({ data, source: dataSource }) => {
-      if (!active) return;
-      setProducts(data);
-      setSource(dataSource);
-      setLoading(false);
-    });
+    getProducts()
+      .then(({ data }) => {
+        if (!active) return;
+        setProducts(data);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setProducts([]);
+        setLoadError(
+          getFriendlyErrorMessage(
+            err,
+            'No pudimos conectar con el inventario en Supabase.'
+          )
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -321,35 +335,10 @@ export default function CatalogPage({ autoFocusSearch = false }) {
         </div>
       </section>
 
-      {source === 'unconfigured' && (
-        <div className="mt-6 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
-          Mostrando catálogo editorial de demostración. Configura tu archivo <code>.env</code> y
-          ejecuta <code>supabase/schema.sql</code> para conectar tu inventario real de Supabase.
-        </div>
-      )}
-
-      {source === 'empty' && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
-          <span>
-            Supabase está conectado correctamente, pero tu tabla <code>products</code> aún está
-            vacía. Mostrando prendas de demostración hasta que cargues tu inventario real.
-          </span>
-          {isAdmin && (
-            <Link
-              to="/admin?tab=products"
-              className="rounded-full bg-[#2D2D2D] px-3.5 py-1.5 text-[11px] font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90"
-            >
-              Agregar prendas
-            </Link>
-          )}
-        </div>
-      )}
-
-      {source === 'error' && (
-        <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-          No pudimos consultar la tabla <code>products</code> en Supabase. Verifica que hayas
-          ejecutado <code>supabase/migration_update.sql</code> y las políticas RLS. Mostrando
-          catálogo de respaldo.
+      {loadError && (
+        <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
         </div>
       )}
 
@@ -635,6 +624,27 @@ export default function CatalogPage({ autoFocusSearch = false }) {
                 className="h-[480px] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white"
               />
             ))}
+          </div>
+        ) : products.length === 0 && !loadError ? (
+          <div className="rounded-3xl border border-[#E5E5E0] bg-white py-20 text-center">
+            <ShoppingBag className="mx-auto h-9 w-9 text-[#D4C5B9]" />
+            <p className="mt-4 text-base font-medium text-[#2D2D2D]">
+              Aún no hay prendas publicadas
+            </p>
+            <p className="mt-1 text-xs text-[#2D2D2D]/60">
+              {isAdmin
+                ? 'Agrega tu primera prenda desde el Panel Admin para inaugurar el catálogo.'
+                : 'Muy pronto estará disponible nuestra nueva colección.'}
+            </p>
+            {isAdmin && (
+              <Link
+                to="/admin?tab=products"
+                className="mt-6 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#2D2D2D] px-6 py-2.5 text-xs font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90"
+              >
+                <Plus className="h-4 w-4" />
+                Crear primera prenda
+              </Link>
+            )}
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="rounded-3xl border border-[#E5E5E0] bg-white py-16 text-center">

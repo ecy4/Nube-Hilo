@@ -56,7 +56,6 @@ export default function CheckoutPage() {
     longitude: -74.0721,
   });
 
-  const [simulatedOutcome, setSimulatedOutcome] = useState('paid');
   const [submitting, setSubmitting] = useState(false);
   const [searchingAddress, setSearchingAddress] = useState(false);
   const [geoNotice, setGeoNotice] = useState('');
@@ -180,25 +179,25 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      // Paso 1: Crear orden en servidor (recalcula precios reales y bloquea stock, estado inicial 'pending')
+      // Paso 1: Crear orden real en Supabase (recalcula precios y bloquea stock, estado 'pending')
       const activeGatewayId =
-        chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider;
+        chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider || 'pending';
       const order = await createOrder({
         customerName: form.customerName,
         customerEmail: form.customerEmail || user.email,
         shippingAddress: form,
         paymentProvider: activeGatewayId,
-        paymentReference: `INIT-${Date.now()}`,
+        paymentReference: `ORD-${Date.now()}`,
         items,
       });
 
-      // Paso 2: Iniciar flujo de pago usando el total verificado por el servidor
+      // Paso 2: Iniciar flujo real de pasarela usando el total verificado por el servidor
       const paymentResult = await initiatePayment({
         orderNumber: order.order_number,
         serverVerifiedAmount: order.total,
         customerEmail: form.customerEmail || user.email,
         customerName: form.customerName,
-        simulatedOutcome,
+        selectedMethod: activeGatewayId,
       });
 
       clearCart();
@@ -544,9 +543,23 @@ export default function CheckoutPage() {
                 <h2 className="text-base font-semibold text-[#2D2D2D]">Método de Pago</h2>
               </div>
               <span className="rounded-full bg-[#FAF9F6] px-3 py-1 text-[11px] font-medium text-[#2D2D2D]/70 border border-[#E5E5E0]">
-                Proveedor: {paymentConfig.provider}
+                {paymentConfig.isGatewayReady
+                  ? `Pasarela: ${paymentConfig.provider}`
+                  : 'Pasarela pendiente de configurar en .env'}
               </span>
             </div>
+
+            {!paymentConfig.isGatewayReady && (
+              <div className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Aún no hay credenciales reales de pasarela en <code>.env</code>{' '}
+                  (<code>VITE_PAYMENT_PROVIDER</code> y <code>VITE_PAYMENT_PUBLIC_KEY</code>). Tu
+                  pedido se registrará en Supabase en estado <strong>Pendiente</strong> sin simular
+                  un cobro aprobado.
+                </span>
+              </div>
+            )}
 
             {savedPayments.length > 0 && (
               <div className="mt-4 space-y-2">
@@ -581,7 +594,7 @@ export default function CheckoutPage() {
             )}
 
             {/* Métodos de pago habilitados desde Panel Admin */}
-            {enabledPaymentMethods.length > 0 && (
+            {enabledPaymentMethods.length > 0 ? (
               <div className="mt-4">
                 <p className="mb-2 text-xs font-medium text-[#2D2D2D]/70">
                   Elige tu medio de pago disponible:
@@ -609,55 +622,11 @@ export default function CheckoutPage() {
                   })}
                 </div>
               </div>
+            ) : (
+              <p className="mt-4 text-xs text-[#2D2D2D]/60">
+                No hay métodos de pago activos configurados en el Panel Admin todavía.
+              </p>
             )}
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-all ${
-                  simulatedOutcome === 'paid'
-                    ? 'border-[#2D2D2D] bg-[#FAF9F6]'
-                    : 'border-[#E5E5E0] hover:border-[#D4C5B9]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="simulatedOutcome"
-                  value="paid"
-                  checked={simulatedOutcome === 'paid'}
-                  onChange={(e) => setSimulatedOutcome(e.target.value)}
-                  className="mt-1 accent-[#2D2D2D]"
-                />
-                <div>
-                  <p className="text-sm font-medium text-[#2D2D2D]">Pago en línea (Simulado)</p>
-                  <p className="text-xs text-[#2D2D2D]/60">
-                    Crea la orden verificada y dispara el flujo de pago en línea.
-                  </p>
-                </div>
-              </label>
-
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-all ${
-                  simulatedOutcome === 'pending'
-                    ? 'border-[#2D2D2D] bg-[#FAF9F6]'
-                    : 'border-[#E5E5E0] hover:border-[#D4C5B9]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="simulatedOutcome"
-                  value="pending"
-                  checked={simulatedOutcome === 'pending'}
-                  onChange={(e) => setSimulatedOutcome(e.target.value)}
-                  className="mt-1 accent-[#2D2D2D]"
-                />
-                <div>
-                  <p className="text-sm font-medium text-[#2D2D2D]">Pago Pendiente</p>
-                  <p className="text-xs text-[#2D2D2D]/60">
-                    Registra el pedido en espera de confirmación de pago.
-                  </p>
-                </div>
-              </label>
-            </div>
           </section>
         </div>
 
