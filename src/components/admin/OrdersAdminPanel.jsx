@@ -32,6 +32,27 @@ const FILTER_TABS = [
   { id: 'cancelled', label: 'Cancelados' },
 ];
 
+const PAYMENT_METHOD_LABELS = {
+  wompi: 'Wompi',
+  mercadopago: 'Mercado Pago',
+  stripe: 'Stripe',
+  pse: 'PSE',
+  nequi: 'Nequi',
+  daviplata: 'Daviplata',
+  cards: 'Tarjetas Crédito / Débito',
+  cash_on_delivery: 'Contra entrega',
+  bank_transfer: 'Transferencia bancaria',
+  pending: 'Por confirmar',
+  mock: 'Por confirmar',
+};
+
+function formatPaymentProviderLabel(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return 'Por confirmar';
+  const mapped = PAYMENT_METHOD_LABELS[clean.toLowerCase()];
+  return mapped || clean;
+}
+
 export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -272,8 +293,8 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                       <p className="text-xs font-semibold text-[#2D2D2D]">
                         {formatPrice(order.total)}
                       </p>
-                      <p className="text-[11px] uppercase text-[#2D2D2D]/55">
-                        {order.payment_provider || 'pendiente'}
+                      <p className="text-[11px] text-[#2D2D2D]/60">
+                        {formatPaymentProviderLabel(order.payment_provider)}
                       </p>
                     </td>
                     <td className="px-5 py-4">
@@ -442,8 +463,8 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                   latitude={selectedOrder.latitude}
                   longitude={selectedOrder.longitude}
                   draggable={false}
+                  showGoogleMapsLink={true}
                   heightClass="h-52"
-                  popupText={`${selectedOrder.customer_name} — ${selectedOrder.address_line}`}
                 />
               </section>
 
@@ -468,8 +489,8 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                 <div className="mt-3 space-y-1.5">
                   <div className="flex justify-between text-[#2D2D2D]/70">
                     <span>Método elegido</span>
-                    <span className="uppercase font-medium text-[#2D2D2D]">
-                      {selectedOrder.payment_provider || '—'}
+                    <span className="font-medium text-[#2D2D2D]">
+                      {formatPaymentProviderLabel(selectedOrder.payment_provider)}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#2D2D2D]/70">

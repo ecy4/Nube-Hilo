@@ -130,8 +130,17 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // Paso 1: Crear orden real en Supabase (recalcula precios y bloquea stock, estado 'pending')
+      const selectedStoreMethod =
+        enabledPaymentMethods.find((m) => m.id === chosenStoreMethod) ||
+        enabledPaymentMethods[0] ||
+        null;
       const activeGatewayId =
-        chosenStoreMethod || enabledPaymentMethods[0]?.id || paymentConfig.provider || 'pending';
+        selectedStoreMethod?.id || paymentConfig.provider || 'pending';
+      const paymentMethodLabel =
+        selectedStoreMethod?.label ||
+        selectedStoreMethod?.id ||
+        paymentConfig.provider ||
+        'Por confirmar';
       const formattedPhone = `+57 ${phoneDigits}`;
       const order = await createOrder({
         customerName: form.recipientName,
@@ -141,7 +150,7 @@ export default function CheckoutPage() {
           phone: formattedPhone,
           contactPhone: formattedPhone,
         },
-        paymentProvider: activeGatewayId,
+        paymentProvider: paymentMethodLabel,
         paymentReference: `ORD-${Date.now()}`,
         items,
       });

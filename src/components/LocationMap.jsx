@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { AlertCircle, CheckCircle2, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import {
@@ -93,6 +93,7 @@ export default function LocationMap({
   onAddressResolved,
   draggable = true,
   heightClass = 'min-h-[300px] sm:min-h-[380px] lg:min-h-[460px]',
+  showGoogleMapsLink = false,
 }) {
   const position = [Number(latitude) || 4.711, Number(longitude) || -74.0721];
   const [locatingGps, setLocatingGps] = useState(false);
@@ -413,10 +414,29 @@ export default function LocationMap({
               ? 'Arrastra el pin o haz clic en el mapa para afinar el punto exacto.'
               : 'Ubicación registrada para el envío.'}
           </span>
-          <span className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#9CAF88]" />
-            Ubicación fijada
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#9CAF88]" />
+              Ubicación fijada
+            </span>
+            {showGoogleMapsLink &&
+              latitude !== null &&
+              latitude !== undefined &&
+              longitude !== null &&
+              longitude !== undefined &&
+              Number.isFinite(Number(latitude)) &&
+              Number.isFinite(Number(longitude)) && (
+                <a
+                  href={`https://www.google.com/maps?q=${Number(latitude)},${Number(longitude)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]/80 underline underline-offset-4 transition-colors hover:text-[#2D2D2D]"
+                >
+                  <span>Ver en Google Maps</span>
+                  <ExternalLink className="h-3 w-3 text-[#9CAF88]" />
+                </a>
+              )}
+          </div>
         </div>
       )}
     </div>

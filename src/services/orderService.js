@@ -5,7 +5,7 @@ export async function createOrder({
   customerName,
   customerEmail,
   shippingAddress,
-  paymentProvider = 'mock',
+  paymentProvider = 'Por confirmar',
   paymentReference = '',
   items,
 }) {
@@ -35,7 +35,7 @@ export async function createOrder({
     p_contact_phone: sanitizeText(shippingAddress.contactPhone, 30),
     p_latitude: lat,
     p_longitude: lng,
-    p_payment_provider: sanitizeText(paymentProvider, 30),
+    p_payment_provider: sanitizeText(paymentProvider || 'Por confirmar', 60),
     p_payment_reference: sanitizeText(paymentReference, 120),
     p_items: items.map((item) => ({
       product_id: item.productId,
