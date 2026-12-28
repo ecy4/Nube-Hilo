@@ -4,21 +4,24 @@ import {
   CreditCard,
   Edit3,
   Heart,
+  Loader2,
   Lock,
   LogOut,
   MapPin,
   Package,
   Plus,
+  Search,
   ShieldCheck,
   Star,
   Trash2,
   User,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
+import { forwardGeocode } from '../services/geocodingService';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
 import {
@@ -48,8 +51,8 @@ const EMPTY_ADDRESS = {
   recipient_name: '',
   phone: '',
   country: 'Colombia',
-  department: 'Cundinamarca',
-  city: 'Bogotá',
+  department: '',
+  city: '',
   neighborhood: '',
   address_line: '',
   details: '',
@@ -101,6 +104,45 @@ export default function AccountPage() {
   const [editingAddressId, setEditingAddressId] = useState(null);
   const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [searchingMapAddress, setSearchingMapAddress] = useState(false);
+  const [addressGeoNotice, setAddressGeoNotice] = useState('');
+
+  const handleAccountAddressResolved = useCallback((resolved) => {
+    setAddressGeoNotice('');
+    setAddressForm((prev) => ({
+      ...prev,
+      country: resolved.country || prev.country,
+      department: resolved.department || prev.department,
+      city: resolved.city || prev.city,
+      neighborhood: resolved.neighborhood || prev.neighborhood,
+      address_line: resolved.addressLine || prev.address_line,
+    }));
+  }, []);
+
+  async function handleLocateTypedAddress() {
+    setAddressGeoNotice('');
+    setSearchingMapAddress(true);
+    try {
+      const result = await forwardGeocode({
+        addressLine: addressForm.address_line,
+        neighborhood: addressForm.neighborhood,
+        city: addressForm.city,
+        department: addressForm.department,
+        country: addressForm.country,
+      });
+      if (!result) {
+        setAddressGeoNotice(
+          'No encontramos esa dirección exacta en el mapa. Intenta agregar la ciudad o mueve el pin manualmente.'
+        );
+        return;
+      }
+      setAddressForm((prev) => ({ ...prev, lat: result.lat, lng: result.lng }));
+    } catch (err) {
+      setAddressGeoNotice(err.message || 'No pudimos ubicar la dirección en el mapa.');
+    } finally {
+      setSearchingMapAddress(false);
+    }
+  }
 
   // Estado: Métodos de Pago
   const [paymentMethods, setPaymentMethods] = useState([]);
@@ -575,6 +617,7 @@ export default function AccountPage() {
                         onChange={(e) =>
                           setAddressForm((a) => ({ ...a, department: e.target.value }))
                         }
+                        placeholder="Ej. Cundinamarca / Antioquia"
                         className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                       />
                     </div>
@@ -588,6 +631,7 @@ export default function AccountPage() {
                         onChange={(e) =>
                           setAddressForm((a) => ({ ...a, city: e.target.value }))
                         }
+                        placeholder="Ej. Bogotá / Medellín"
                         className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                       />
                     </div>
@@ -601,13 +645,34 @@ export default function AccountPage() {
                         onChange={(e) =>
                           setAddressForm((a) => ({ ...a, neighborhood: e.target.value }))
                         }
+                        placeholder="Ej. Chapinero / El Poblado"
                         className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Dirección exacta
-                      </label>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label className="block text-xs font-medium text-[#2D2D2D]/75">
+                          Dirección exacta
+                        </label>
+                        <button
+                          type="button"
+                          disabled={searchingMapAddress}
+                          onClick={handleLocateTypedAddress}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2D2D2D] underline underline-offset-4 hover:text-[#9CAF88] disabled:opacity-50"
+                        >
+                          {searchingMapAddress ? (
+                            <>
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              Buscando...
+                            </>
+                          ) : (
+                            <>
+                              <Search className="h-3 w-3" />
+                              Ubicar dirección en el mapa
+                            </>
+                          )}
+                        </button>
+                      </div>
                       <input
                         required
                         value={addressForm.address_line}
@@ -632,10 +697,18 @@ export default function AccountPage() {
                     </div>
                   </div>
 
+                  {addressGeoNotice && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{addressGeoNotice}</span>
+                    </div>
+                  )}
+
                   <LocationMap
                     latitude={addressForm.lat}
                     longitude={addressForm.lng}
                     onChange={(lat, lng) => setAddressForm((a) => ({ ...a, lat, lng }))}
+                    onAddressResolved={handleAccountAddressResolved}
                     draggable={true}
                   />
 

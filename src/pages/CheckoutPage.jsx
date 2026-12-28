@@ -1,11 +1,21 @@
-import { CheckCircle2, CreditCard, Lock, MapPin, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  CreditCard,
+  Loader2,
+  Lock,
+  MapPin,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 import { getUserAddresses, getUserPaymentMethods } from '../services/accountService';
+import { forwardGeocode } from '../services/geocodingService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
 import { formatPrice } from '../utils/formatters';
@@ -36,8 +46,8 @@ export default function CheckoutPage() {
     customerName: profile?.full_name || '',
     customerEmail: user?.email || '',
     country: 'Colombia',
-    department: 'Cundinamarca',
-    city: 'Bogotá',
+    department: '',
+    city: '',
     neighborhood: '',
     addressLine: '',
     addressDetails: '',
@@ -48,6 +58,8 @@ export default function CheckoutPage() {
 
   const [simulatedOutcome, setSimulatedOutcome] = useState('paid');
   const [submitting, setSubmitting] = useState(false);
+  const [searchingAddress, setSearchingAddress] = useState(false);
+  const [geoNotice, setGeoNotice] = useState('');
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
   const [paymentMessage, setPaymentMessage] = useState('');
@@ -108,6 +120,43 @@ export default function CheckoutPage() {
 
   function handleMapChange(lat, lng) {
     setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+  }
+
+  const handleCheckoutAddressResolved = useCallback((resolved) => {
+    setGeoNotice('');
+    setForm((prev) => ({
+      ...prev,
+      country: resolved.country || prev.country,
+      department: resolved.department || prev.department,
+      city: resolved.city || prev.city,
+      neighborhood: resolved.neighborhood || prev.neighborhood,
+      addressLine: resolved.addressLine || prev.addressLine,
+    }));
+  }, []);
+
+  async function handleLocateCheckoutAddress() {
+    setGeoNotice('');
+    setSearchingAddress(true);
+    try {
+      const result = await forwardGeocode({
+        addressLine: form.addressLine,
+        neighborhood: form.neighborhood,
+        city: form.city,
+        department: form.department,
+        country: form.country,
+      });
+      if (!result) {
+        setGeoNotice(
+          'No encontramos esa dirección exacta en el mapa. Agrega la ciudad o mueve el pin manualmente.'
+        );
+        return;
+      }
+      setForm((prev) => ({ ...prev, latitude: result.lat, longitude: result.lng }));
+    } catch (err) {
+      setGeoNotice(err.message || 'No pudimos ubicar la dirección en el mapa.');
+    } finally {
+      setSearchingAddress(false);
+    }
   }
 
   async function handleSubmit(e) {
@@ -416,9 +465,29 @@ export default function CheckoutPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                  Dirección exacta (calle / carrera / número)
-                </label>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-[#2D2D2D]/75">
+                    Dirección exacta (calle / carrera / número)
+                  </label>
+                  <button
+                    type="button"
+                    disabled={searchingAddress}
+                    onClick={handleLocateCheckoutAddress}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2D2D2D] underline underline-offset-4 hover:text-[#9CAF88] disabled:opacity-50"
+                  >
+                    {searchingAddress ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Buscando...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="h-3 w-3" />
+                        Ubicar dirección en el mapa
+                      </>
+                    )}
+                  </button>
+                </div>
                 <input
                   required
                   minLength={4}
@@ -447,14 +516,21 @@ export default function CheckoutPage() {
             </div>
 
             {/* Mapa interactivo */}
-            <div className="mt-6">
-              <label className="mb-2 block text-xs font-medium text-[#2D2D2D]/75">
+            <div className="mt-6 space-y-2">
+              <label className="block text-xs font-medium text-[#2D2D2D]/75">
                 Confirma tu ubicación exacta en el mapa
               </label>
+              {geoNotice && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{geoNotice}</span>
+                </div>
+              )}
               <LocationMap
                 latitude={form.latitude}
                 longitude={form.longitude}
                 onChange={handleMapChange}
+                onAddressResolved={handleCheckoutAddressResolved}
                 draggable={true}
               />
             </div>

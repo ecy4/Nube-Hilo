@@ -24,8 +24,12 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
   - Los pedidos se crean mediante la función RPC `public.create_order`, que valida precios reales desde `public.products`, verifica stock por talla y descuenta inventario atómicamente en el servidor.
 - **Pagos desacoplados:**
   - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
-- **Mapas Interactivos (`LocationMap.jsx`):**
-  - Implementado con `leaflet` + `react-leaflet` y marcador SVG personalizado (`L.divIcon`) para evitar problemas de rutas de iconos en Vite. Soporta modo arrastrable + geolocalización en `/checkout` y modo solo lectura en `/mis-pedidos` y `/admin`.
+- **Mapas Interactivos (`LocationMap.jsx` y `geocodingService.js`):**
+  - Implementado con `leaflet` + `react-leaflet` y marcador SVG personalizado (`L.divIcon`).
+  - Sincronización bidireccional con **Nominatim (OpenStreetMap)** en `/cuenta?section=direcciones` y `/checkout`:
+    - Geocodificación inversa (`reverseGeocode` con `debounce` y `AbortController`) al pulsar *"Usar mi ubicación"*, hacer clic o arrastrar el pin (`map.flyTo` zoom 16), completando País, Departamento, Ciudad, Barrio y Dirección exacta.
+    - Geocodificación directa (`forwardGeocode`) mediante el botón *"Ubicar dirección en el mapa"*.
+    - Sin valores fijos de `Cundinamarca`/`Bogotá` en el estado inicial (solo `placeholder`) y manejo claro de errores de permisos GPS.
 - **Enrutamiento y Navegación SPA:**
   - `vercel.json` redirige cualquier ruta interna (`/(.*)`) a `/index.html` para evitar 404 en recargas en Vercel.
   - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.
