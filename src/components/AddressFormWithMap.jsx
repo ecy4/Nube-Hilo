@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  COLOMBIA_DEPARTMENTS,
+  COLOMBIA_LOCATIONS,
+  extractColombianPhoneDigits,
+  matchColombiaCity,
+  matchColombiaDepartment,
+} from '../data/colombiaLocations';
 import { forwardGeocodeCascade } from '../services/geocodingService';
 import LocationMap from './LocationMap';
 
 const LABEL_PRESETS = ['Casa', 'Oficina', 'Otro'];
+
+const BASE_INPUT_CLASS =
+  'w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D4C5B9] focus:border-[#2D2D2D]';
 
 export default function AddressFormWithMap({
   value,
@@ -22,7 +32,6 @@ export default function AddressFormWithMap({
 
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
-  const skipNextAutoSyncRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -32,14 +41,15 @@ export default function AddressFormWithMap({
   }, []);
 
   const scheduleForwardGeocode = useCallback(
-    (nextVal) => {
+    (nextVal, delayMs = 800) => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       if (abortRef.current) abortRef.current.abort();
 
       const hasEnoughInput =
         (nextVal.addressLine || '').trim().length >= 4 ||
         (nextVal.neighborhood || '').trim().length >= 3 ||
-        (nextVal.city || '').trim().length >= 3;
+        (nextVal.city || '').trim().length >= 2 ||
+        (nextVal.department || '').trim().length >= 3;
 
       if (!hasEnoughInput) return;
 
@@ -55,14 +65,13 @@ export default function AddressFormWithMap({
               neighborhood: nextVal.neighborhood,
               city: nextVal.city,
               department: nextVal.department,
-              country: nextVal.country,
+              country: 'Colombia',
             },
             controller.signal
           );
 
           if (!result) return;
 
-          skipNextAutoSyncRef.current = true;
           setMapZoom(result.zoom || 15);
           onChange({
             ...nextVal,
@@ -81,22 +90,53 @@ export default function AddressFormWithMap({
           }
         } catch (err) {
           if (err?.name !== 'AbortError') {
-            // Silencioso en auto-sync; el usuario puede arrastrar el pin
+            // Silencioso en auto-sync
           }
         } finally {
           setSyncingFromForm(false);
         }
-      }, 800);
+      }, delayMs);
     },
     [onChange]
   );
 
   function updateField(field, fieldValue, triggerGeocode = false) {
-    const next = { ...value, [field]: fieldValue };
+    const next = { ...value, country: 'Colombia', [field]: fieldValue };
     onChange(next);
     if (triggerGeocode) {
-      scheduleForwardGeocode(next);
+      scheduleForwardGeocode(next, 800);
     }
+  }
+
+  function handleDepartmentChange(nextDept) {
+    const cities = COLOMBIA_LOCATIONS[nextDept] || [];
+    const autoCity = cities.length === 1 ? cities[0] : '';
+    const next = {
+      ...value,
+      country: 'Colombia',
+      department: nextDept,
+      city: autoCity,
+    };
+    onChange(next);
+    if (!next.addressLine?.trim()) {
+      scheduleForwardGeocode(next, 250);
+    }
+  }
+
+  function handleCityChange(nextCity) {
+    const next = {
+      ...value,
+      country: 'Colombia',
+      city: nextCity,
+    };
+    onChange(next);
+    scheduleForwardGeocode(next, 300);
+  }
+
+  function handlePhoneDigitsChange(rawInput) {
+    const digits = extractColombianPhoneDigits(rawInput);
+    const formatted = digits ? `+57 ${digits}` : '';
+    updateField('phone', formatted, false);
   }
 
   const handleMapPinChange = useCallback(
@@ -109,13 +149,17 @@ export default function AddressFormWithMap({
 
   const handleAddressResolved = useCallback(
     (resolved) => {
-      skipNextAutoSyncRef.current = true;
       setCascadeNotice('');
+      const matchedDept =
+        matchColombiaDepartment(resolved.department, resolved.city) || value.department;
+      const matchedCity =
+        matchColombiaCity(matchedDept, resolved.city) || value.city;
+
       onChange({
         ...value,
-        country: resolved.country || value.country || 'Colombia',
-        department: resolved.department || value.department,
-        city: resolved.city || value.city,
+        country: 'Colombia',
+        department: matchedDept,
+        city: matchedCity,
         neighborhood: resolved.neighborhood || value.neighborhood,
         addressLine: resolved.addressLine || value.addressLine,
       });
@@ -123,6 +167,15 @@ export default function AddressFormWithMap({
     [onChange, value]
   );
 
+  const citiesForSelectedDept = useMemo(() => {
+    const base = COLOMBIA_LOCATIONS[value.department] || [];
+    if (value.city && !base.includes(value.city)) {
+      return [value.city, ...base];
+    }
+    return base;
+  }, [value.department, value.city]);
+
+  const phoneDigits = extractColombianPhoneDigits(value.phone);
   const isPresetLabel = value.label === 'Casa' || value.label === 'Oficina';
   const activeChip = isPresetLabel ? value.label : 'Otro';
 
@@ -145,8 +198,8 @@ export default function AddressFormWithMap({
           />
         </div>
 
-        {/* Columna derecha: 2 bloques visuales limpios */}
-        <div className="space-y-6 lg:col-span-6">
+        {/* Columna derecha: 2 bloques visuales limpios con orden lógico */}
+        <div className="lg:col-span-6">
           {/* Bloque 1: Detalles de la dirección */}
           <div className="space-y-3.5">
             <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
@@ -154,38 +207,60 @@ export default function AddressFormWithMap({
             </p>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
+              {/* Departamento * */}
+              <div>
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
-                  Dirección exacta <span className="text-red-500">*</span>
+                  Departamento <span className="text-red-500">*</span>
                 </label>
-                <input
+                <select
                   required
-                  value={value.addressLine || ''}
-                  onChange={(e) => updateField('addressLine', e.target.value, true)}
-                  placeholder="Ej. Carrera 48A # 111 - 12"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.addressLine
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
+                  value={value.department || ''}
+                  onChange={(e) => handleDepartmentChange(e.target.value)}
+                  className={`${BASE_INPUT_CLASS} ${
+                    errors.department ? 'border-red-400' : 'border-[#E5E5E0]'
                   }`}
-                />
-                {errors.addressLine && (
-                  <p className="mt-1 text-[11px] text-red-600">{errors.addressLine}</p>
+                >
+                  <option value="">Selecciona departamento</option>
+                  {COLOMBIA_DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+                {errors.department && (
+                  <p className="mt-1 text-[11px] text-red-600">{errors.department}</p>
                 )}
               </div>
 
-              <div className="sm:col-span-2">
+              {/* Ciudad * */}
+              <div>
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
-                  Apto / Torre / Indicaciones
+                  Ciudad / Municipio <span className="text-red-500">*</span>
                 </label>
-                <input
-                  value={value.addressDetails || ''}
-                  onChange={(e) => updateField('addressDetails', e.target.value, false)}
-                  placeholder="Ej. Apto 402, portería 24h"
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
-                />
+                <select
+                  required
+                  disabled={!value.department}
+                  value={value.city || ''}
+                  onChange={(e) => handleCityChange(e.target.value)}
+                  className={`${BASE_INPUT_CLASS} disabled:cursor-not-allowed disabled:opacity-60 ${
+                    errors.city ? 'border-red-400' : 'border-[#E5E5E0]'
+                  }`}
+                >
+                  <option value="">
+                    {value.department ? 'Selecciona ciudad' : 'Elige departamento primero'}
+                  </option>
+                  {citiesForSelectedDept.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+                {errors.city && (
+                  <p className="mt-1 text-[11px] text-red-600">{errors.city}</p>
+                )}
               </div>
 
+              {/* Barrio * */}
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
                   Barrio <span className="text-red-500">*</span>
@@ -195,10 +270,8 @@ export default function AddressFormWithMap({
                   value={value.neighborhood || ''}
                   onChange={(e) => updateField('neighborhood', e.target.value, true)}
                   placeholder="Ej. El Poblado"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.neighborhood
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
+                  className={`${BASE_INPUT_CLASS} ${
+                    errors.neighborhood ? 'border-red-400' : 'border-[#E5E5E0]'
                   }`}
                 />
                 {errors.neighborhood && (
@@ -206,62 +279,55 @@ export default function AddressFormWithMap({
                 )}
               </div>
 
+              {/* País (solo lectura discreto) */}
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
-                  Ciudad <span className="text-red-500">*</span>
-                </label>
-                <input
-                  required
-                  value={value.city || ''}
-                  onChange={(e) => updateField('city', e.target.value, true)}
-                  placeholder="Ej. Medellín / Bogotá"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.city
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
-                  }`}
-                />
-                {errors.city && (
-                  <p className="mt-1 text-[11px] text-red-600">{errors.city}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
-                  Departamento <span className="text-red-500">*</span>
-                </label>
-                <input
-                  required
-                  value={value.department || ''}
-                  onChange={(e) => updateField('department', e.target.value, true)}
-                  placeholder="Ej. Antioquia / Cundinamarca"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.department
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
-                  }`}
-                />
-                {errors.department && (
-                  <p className="mt-1 text-[11px] text-red-600">{errors.department}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/60">
                   País
                 </label>
                 <input
+                  readOnly
+                  tabIndex={-1}
+                  value="Colombia"
+                  className="w-full cursor-default rounded-xl border border-[#E5E5E0]/80 bg-[#E5E5E0]/25 px-3.5 py-2.5 text-sm text-[#2D2D2D]/65 focus:outline-none"
+                />
+              </div>
+
+              {/* Dirección exacta * */}
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
+                  Dirección exacta <span className="text-red-500">*</span>
+                </label>
+                <input
                   required
-                  value={value.country || 'Colombia'}
-                  onChange={(e) => updateField('country', e.target.value, false)}
-                  className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
+                  value={value.addressLine || ''}
+                  onChange={(e) => updateField('addressLine', e.target.value, true)}
+                  placeholder="Ej. Carrera 48A # 111 - 12"
+                  className={`${BASE_INPUT_CLASS} ${
+                    errors.addressLine ? 'border-red-400' : 'border-[#E5E5E0]'
+                  }`}
+                />
+                {errors.addressLine && (
+                  <p className="mt-1 text-[11px] text-red-600">{errors.addressLine}</p>
+                )}
+              </div>
+
+              {/* Apto / Torre / Indicaciones */}
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
+                  Apto / Torre / Indicaciones
+                </label>
+                <input
+                  value={value.addressDetails || ''}
+                  onChange={(e) => updateField('addressDetails', e.target.value, false)}
+                  placeholder="Ej. Apto 402, portería 24h"
+                  className={`${BASE_INPUT_CLASS} border-[#E5E5E0]`}
                 />
               </div>
             </div>
           </div>
 
           {/* Bloque 2: Quién recibe */}
-          <div className="space-y-3.5 border-t border-[#E5E5E0]/80 pt-5">
+          <div className="mt-5 space-y-3.5 border-t border-[#E5E5E0] pt-5">
             <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
               2. Quién recibe
             </p>
@@ -298,7 +364,7 @@ export default function AddressFormWithMap({
                     value={value.label || ''}
                     onChange={(e) => updateField('label', e.target.value, false)}
                     placeholder="Ej. Casa de mamá, Estudio..."
-                    className="mt-2.5 w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2 text-sm text-[#2D2D2D] focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
+                    className={`mt-2.5 ${BASE_INPUT_CLASS} border-[#E5E5E0]`}
                   />
                 )}
               </div>
@@ -314,10 +380,8 @@ export default function AddressFormWithMap({
                   value={value.recipientName || ''}
                   onChange={(e) => updateField('recipientName', e.target.value, false)}
                   placeholder="Ej. Laura Gómez"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.recipientName
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
+                  className={`${BASE_INPUT_CLASS} ${
+                    errors.recipientName ? 'border-red-400' : 'border-[#E5E5E0]'
                   }`}
                 />
                 {errors.recipientName && (
@@ -329,17 +393,25 @@ export default function AddressFormWithMap({
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/80">
                   Teléfono / WhatsApp <span className="text-red-500">*</span>
                 </label>
-                <input
-                  required
-                  value={value.phone || ''}
-                  onChange={(e) => updateField('phone', e.target.value, false)}
-                  placeholder="+57 300 000 0000"
-                  className={`w-full rounded-xl border bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:bg-white focus:outline-none ${
-                    errors.phone
-                      ? 'border-red-400 focus:border-red-500'
-                      : 'border-[#E5E5E0] focus:border-[#2D2D2D]'
+                <div
+                  className={`flex items-center overflow-hidden rounded-xl border bg-[#FAF9F6] transition-all focus-within:border-[#2D2D2D] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#D4C5B9] ${
+                    errors.phone ? 'border-red-400' : 'border-[#E5E5E0]'
                   }`}
-                />
+                >
+                  <span className="select-none border-r border-[#E5E5E0] bg-[#E5E5E0]/30 px-3 py-2.5 text-xs font-semibold text-[#2D2D2D]/75">
+                    +57
+                  </span>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phoneDigits}
+                    onChange={(e) => handlePhoneDigitsChange(e.target.value)}
+                    placeholder="300 000 0000"
+                    className="w-full bg-transparent px-3 py-2.5 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:outline-none"
+                  />
+                </div>
                 {errors.phone && (
                   <p className="mt-1 text-[11px] text-red-600">{errors.phone}</p>
                 )}

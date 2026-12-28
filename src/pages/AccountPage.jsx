@@ -20,6 +20,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AddressFormWithMap from '../components/AddressFormWithMap';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
+import { extractColombianPhoneDigits } from '../data/colombiaLocations';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
 import {
@@ -121,8 +122,8 @@ export default function AccountPage() {
     if (!draft.recipientName?.trim()) {
       errs.recipientName = 'Ingresa el nombre de quien recibe.';
     }
-    if (!draft.phone?.trim() || draft.phone.trim().length < 7) {
-      errs.phone = 'Ingresa un teléfono de contacto válido.';
+    if (extractColombianPhoneDigits(draft.phone).length !== 10) {
+      errs.phone = 'Ingresa un celular colombiano de 10 dígitos.';
     }
     return errs;
   }

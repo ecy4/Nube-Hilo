@@ -390,8 +390,15 @@ export default function LocationMap({
         )}
       </div>
 
-      {/* Estado / aviso discreto debajo del mapa */}
-      {displayedNotice ? (
+      {/* Estado / aviso discreto debajo del mapa (sin contradecir el estado de carga) */}
+      {isBusy ? (
+        <div className="flex items-center justify-between gap-2 text-[11px] text-[#2D2D2D]/60">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#2D2D2D]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9CAF88]" />
+            Buscando dirección...
+          </span>
+        </div>
+      ) : displayedNotice ? (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-800">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{displayedNotice}</span>

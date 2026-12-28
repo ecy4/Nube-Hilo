@@ -12,6 +12,7 @@ import AddressFormWithMap from '../components/AddressFormWithMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
+import { extractColombianPhoneDigits } from '../data/colombiaLocations';
 import { getUserAddresses, getUserPaymentMethods } from '../services/accountService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
@@ -116,8 +117,8 @@ export default function CheckoutPage() {
     if (!form.city?.trim()) errs.city = 'Ingresa la ciudad.';
     if (!form.department?.trim()) errs.department = 'Ingresa el departamento.';
     if (!form.recipientName?.trim()) errs.recipientName = 'Ingresa el nombre de quien recibe.';
-    if (!form.phone?.trim() || form.phone.trim().length < 7) {
-      errs.phone = 'Ingresa un teléfono de contacto válido.';
+    if (extractColombianPhoneDigits(form.phone).length !== 10) {
+      errs.phone = 'Ingresa un celular colombiano de 10 dígitos.';
     }
     setFormErrors(errs);
     if (Object.keys(errs).length > 0) {
