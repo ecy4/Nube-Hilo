@@ -28,6 +28,35 @@ const PROGRESS_STEPS = [
   { key: 'delivered', label: 'Entregado' },
 ];
 
+function getOrderCoordinates(order) {
+  const rawLat =
+    order?.latitude ??
+    order?.shipping_lat ??
+    order?.shipping_address?.lat ??
+    order?.shipping_address?.latitude;
+  const rawLng =
+    order?.longitude ??
+    order?.shipping_lng ??
+    order?.shipping_address?.lng ??
+    order?.shipping_address?.longitude;
+
+  if (
+    rawLat === null ||
+    rawLat === undefined ||
+    rawLat === '' ||
+    rawLng === null ||
+    rawLng === undefined ||
+    rawLng === ''
+  ) {
+    return null;
+  }
+
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 export default function OrdersPage() {
   const { user, profile } = useAuth();
   const [orders, setOrders] = useState([]);
@@ -144,7 +173,8 @@ export default function OrdersPage() {
             const statusMeta = getOrderStatusMeta(order.status);
             const paymentInfo =
               PAYMENT_STATUS_LABELS[order.payment_status] || PAYMENT_STATUS_LABELS.pending;
-            const showMap = expandedMapId === order.id;
+            const coords = getOrderCoordinates(order);
+            const showMap = Boolean(coords) && expandedMapId === order.id;
 
             return (
               <article
@@ -311,31 +341,32 @@ export default function OrdersPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setExpandedMapId(showMap ? null : order.id)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
-                    >
-                      {showMap ? (
-                        <>
-                          Ocultar mapa <ChevronUp className="h-3.5 w-3.5" />
-                        </>
-                      ) : (
-                        <>
-                          Ver ubicación en mapa <ChevronDown className="h-3.5 w-3.5" />
-                        </>
-                      )}
-                    </button>
+                    {coords && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedMapId(showMap ? null : order.id)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
+                      >
+                        {showMap ? (
+                          <>
+                            Ocultar mapa <ChevronUp className="h-3.5 w-3.5" />
+                          </>
+                        ) : (
+                          <>
+                            Ver ubicación en mapa <ChevronDown className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
 
-                  {showMap && (
+                  {showMap && coords && (
                     <div className="mt-4">
                       <LocationMap
-                        latitude={order.latitude}
-                        longitude={order.longitude}
+                        latitude={coords.lat}
+                        longitude={coords.lng}
                         draggable={false}
                         heightClass="h-56"
-                        popupText={`${order.address_line}, ${order.city}`}
                       />
                     </div>
                   )}

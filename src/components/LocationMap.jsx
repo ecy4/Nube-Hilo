@@ -35,6 +35,13 @@ function FlyToLocation({ lat, lng, zoom }) {
   const prevRef = useRef({ lat, lng, zoom });
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [map]);
+
+  useEffect(() => {
     const moved =
       Math.abs(prevRef.current.lat - lat) > 0.00001 ||
       Math.abs(prevRef.current.lng - lng) > 0.00001 ||
@@ -361,9 +368,11 @@ export default function LocationMap({
         </div>
       )}
 
-      {/* Mapa OpenStreetMap con filtro suave (estira para igualar altura del formulario) */}
+      {/* Mapa OpenStreetMap con filtro suave */}
       <div
-        className={`relative w-full flex-1 overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#FAF9F6] ${heightClass}`}
+        className={`relative w-full ${
+          draggable ? 'flex-1' : 'shrink-0'
+        } overflow-hidden rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] ${heightClass}`}
       >
         <MapContainer
           center={position}
@@ -373,6 +382,7 @@ export default function LocationMap({
           zoomSnap={0.5}
           wheelPxPerZoomLevel={60}
           className="h-full min-h-[inherit] w-full"
+          style={{ height: '100%', width: '100%' }}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

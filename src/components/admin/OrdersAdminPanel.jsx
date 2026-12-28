@@ -62,6 +62,35 @@ function formatPaymentProviderLabel(raw) {
   return mapped || clean;
 }
 
+function getOrderCoordinates(order) {
+  const rawLat =
+    order?.latitude ??
+    order?.shipping_lat ??
+    order?.shipping_address?.lat ??
+    order?.shipping_address?.latitude;
+  const rawLng =
+    order?.longitude ??
+    order?.shipping_lng ??
+    order?.shipping_address?.lng ??
+    order?.shipping_address?.longitude;
+
+  if (
+    rawLat === null ||
+    rawLat === undefined ||
+    rawLat === '' ||
+    rawLng === null ||
+    rawLng === undefined ||
+    rawLng === ''
+  ) {
+    return null;
+  }
+
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   const [viewMode, setViewMode] = useState('active'); // 'active' | 'history'
   const [statusFilter, setStatusFilter] = useState('all');
@@ -594,13 +623,19 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                   )}
                 </div>
 
-                <LocationMap
-                  latitude={selectedOrder.latitude}
-                  longitude={selectedOrder.longitude}
-                  draggable={false}
-                  showGoogleMapsLink={true}
-                  heightClass="h-52"
-                />
+                {(() => {
+                  const coords = getOrderCoordinates(selectedOrder);
+                  if (!coords) return null;
+                  return (
+                    <LocationMap
+                      latitude={coords.lat}
+                      longitude={coords.lng}
+                      draggable={false}
+                      showGoogleMapsLink={true}
+                      heightClass="h-56"
+                    />
+                  );
+                })()}
               </section>
 
               {/* 3. Resumen financiero */}
