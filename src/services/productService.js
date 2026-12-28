@@ -28,6 +28,15 @@ function sanitizeProductPayload(payload) {
   if (typeof cleaned.description === 'string') {
     cleaned.description = sanitizeText(cleaned.description, 2000);
   }
+  if (typeof cleaned.composition === 'string') {
+    cleaned.composition = sanitizeText(cleaned.composition, 300);
+  }
+  if (typeof cleaned.fit_notes === 'string') {
+    cleaned.fit_notes = sanitizeText(cleaned.fit_notes, 300);
+  }
+  if (typeof cleaned.care_instructions === 'string') {
+    cleaned.care_instructions = sanitizeText(cleaned.care_instructions, 500);
+  }
   if (Array.isArray(cleaned.images)) {
     cleaned.images = cleaned.images
       .map((url) => sanitizeImageUrl(url))

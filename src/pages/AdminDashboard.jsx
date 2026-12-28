@@ -58,6 +58,9 @@ export default function AdminDashboard() {
   const [draftStandardShipping, setDraftStandardShipping] = useState(
     settings.standard_shipping_cost ?? 12000
   );
+  const [draftShippingPolicy, setDraftShippingPolicy] = useState(
+    settings.shipping_policy || ''
+  );
   const [draftWhatsapp, setDraftWhatsapp] = useState(settings.whatsapp_number || '');
   const [customMethodLabel, setCustomMethodLabel] = useState('');
   const [customMethodDesc, setCustomMethodDesc] = useState('');
@@ -68,6 +71,7 @@ export default function AdminDashboard() {
     setDraftMethods(settings.payment_methods || []);
     setDraftFreeShipping(settings.free_shipping_threshold ?? 150000);
     setDraftStandardShipping(settings.standard_shipping_cost ?? 12000);
+    setDraftShippingPolicy(settings.shipping_policy || '');
     setDraftWhatsapp(settings.whatsapp_number || '');
   }, [settings]);
 
@@ -245,6 +249,7 @@ export default function AdminDashboard() {
         payment_methods: draftMethods,
         free_shipping_threshold: Number(draftFreeShipping) || 0,
         standard_shipping_cost: Number(draftStandardShipping) || 0,
+        shipping_policy: draftShippingPolicy,
         whatsapp_number: draftWhatsapp,
       });
       setSettingsFeedback('Configuración de pagos y envíos guardada en Supabase.');
@@ -641,6 +646,19 @@ export default function AdminDashboard() {
                         className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                       />
                     </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                      Política de envíos y cambios (visible en la ficha de cada prenda)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={draftShippingPolicy}
+                      onChange={(e) => setDraftShippingPolicy(e.target.value)}
+                      placeholder="Ej. Entrega estimada de 2 a 4 días hábiles. Cambios de talla sin costo durante los primeros 15 días con la prenda en estado original."
+                      className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
+                    />
                   </div>
 
                   <div className="mt-6 flex justify-end">

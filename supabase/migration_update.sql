@@ -22,6 +22,9 @@ ALTER TABLE IF EXISTS public.profiles
 ALTER TABLE IF EXISTS public.products
   ADD COLUMN IF NOT EXISTS slug text,
   ADD COLUMN IF NOT EXISTS description text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS composition text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS fit_notes text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS care_instructions text DEFAULT '',
   ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS sizes text[] NOT NULL DEFAULT ARRAY['XS', 'S', 'M', 'L', 'XL'],
   ADD COLUMN IF NOT EXISTS stock_by_size jsonb NOT NULL DEFAULT '{"XS": 0, "S": 0, "M": 0, "L": 0, "XL": 0}'::jsonb,
@@ -463,6 +466,7 @@ ON CONFLICT (key) DO NOTHING;
 -- Columnas CMS y envíos para store_settings (idempotentes)
 ALTER TABLE public.store_settings
   ADD COLUMN IF NOT EXISTS standard_shipping_cost numeric(12, 2) NOT NULL DEFAULT 12000,
+  ADD COLUMN IF NOT EXISTS shipping_policy text DEFAULT '',
   ADD COLUMN IF NOT EXISTS hero jsonb NOT NULL DEFAULT '{
     "enabled": true,
     "badge": "Colección Esencial 2026",

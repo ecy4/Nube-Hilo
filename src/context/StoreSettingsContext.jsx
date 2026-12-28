@@ -51,6 +51,7 @@ const EMPTY_SETTINGS = {
   payment_methods: [],
   free_shipping_threshold: 150000,
   standard_shipping_cost: 12000,
+  shipping_policy: '',
   whatsapp_number: '',
   hero: DEFAULT_HERO,
   branding: DEFAULT_BRANDING,
@@ -64,6 +65,7 @@ function normalizeRow(data) {
     free_shipping_threshold: Number(data.free_shipping_threshold) || 0,
     standard_shipping_cost:
       data.standard_shipping_cost != null ? Number(data.standard_shipping_cost) : 12000,
+    shipping_policy: data.shipping_policy || '',
     whatsapp_number: data.whatsapp_number || '',
     hero: {
       ...DEFAULT_HERO,
@@ -143,6 +145,9 @@ export function StoreSettingsProvider({ children }) {
           partialSettings.standard_shipping_cost ?? settings.standard_shipping_cost
         ) || 0
       ),
+      shipping_policy: String(
+        partialSettings.shipping_policy ?? settings.shipping_policy ?? ''
+      ).trim(),
       whatsapp_number: String(
         partialSettings.whatsapp_number ?? settings.whatsapp_number ?? ''
       ).trim(),
@@ -187,6 +192,7 @@ export function StoreSettingsProvider({ children }) {
       enabledPaymentMethods,
       freeShippingThreshold: settings.free_shipping_threshold ?? 150000,
       standardShippingCost: settings.standard_shipping_cost ?? 12000,
+      shippingPolicy: settings.shipping_policy || '',
       whatsappNumber: settings.whatsapp_number || '',
       loading,
       error,

@@ -13,6 +13,9 @@ export default function ProductFormModal({ product, onClose, onSave }) {
 
   const [name, setName] = useState(product?.name || '');
   const [description, setDescription] = useState(product?.description || '');
+  const [composition, setComposition] = useState(product?.composition || '');
+  const [fitNotes, setFitNotes] = useState(product?.fit_notes || '');
+  const [careInstructions, setCareInstructions] = useState(product?.care_instructions || '');
   const [category, setCategory] = useState(
     product?.category || activeCategories[0] || 'Camisas'
   );
@@ -98,6 +101,9 @@ export default function ProductFormModal({ product, onClose, onSave }) {
         {
           name: name.trim(),
           description: description.trim(),
+          composition: composition.trim(),
+          fit_notes: fitNotes.trim(),
+          care_instructions: careInstructions.trim(),
           category,
           price: Number(price),
           sizes: activeSizes,
@@ -190,9 +196,51 @@ export default function ProductFormModal({ product, onClose, onSave }) {
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Detalles de tejido, corte y cuidados..."
+                placeholder="Detalles de la prenda..."
                 className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
               />
+            </div>
+          </div>
+
+          {/* Tela, calce y cuidados (opcionales) */}
+          <div className="space-y-3 rounded-2xl border border-[#E5E5E0] bg-[#FAF9F6]/60 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#2D2D2D]/65">
+              Tela, Calce y Cuidados (opcional)
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                  Composición / Tela
+                </label>
+                <input
+                  value={composition}
+                  onChange={(e) => setComposition(e.target.value)}
+                  placeholder="Ej. 100% Algodón"
+                  className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3.5 py-2 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                  Calce / Horma
+                </label>
+                <input
+                  value={fitNotes}
+                  onChange={(e) => setFitNotes(e.target.value)}
+                  placeholder="Ej. Corte regular"
+                  className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3.5 py-2 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                  Cuidados de lavado
+                </label>
+                <input
+                  value={careInstructions}
+                  onChange={(e) => setCareInstructions(e.target.value)}
+                  placeholder="Ej. Lavar con agua fría, secar a la sombra"
+                  className="w-full rounded-xl border border-[#E5E5E0] bg-white px-3.5 py-2 text-xs focus:border-[#2D2D2D] focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 

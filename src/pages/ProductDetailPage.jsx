@@ -25,7 +25,6 @@ import SizeGuideModal from '../components/SizeGuideModal';
 import { useCart } from '../context/CartContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
 import { useWishlist } from '../context/WishlistContext';
-import { PRODUCT_CARE_DEFAULTS } from '../constants/catalog';
 import { getProductById, getRelatedProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
@@ -38,7 +37,7 @@ export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
-  const { enabledPaymentMethods, freeShippingThreshold } = useStoreSettings();
+  const { enabledPaymentMethods, freeShippingThreshold, shippingPolicy } = useStoreSettings();
   const { isFavorite, toggleFavorite } = useWishlist();
 
   const [product, setProduct] = useState(null);
@@ -127,8 +126,10 @@ export default function ProductDetailPage() {
   const isOutOfStock = currentStock <= 0;
   const maxQty = Math.max(1, Math.min(currentStock, 10));
 
-  const careInfo =
-    PRODUCT_CARE_DEFAULTS[product.category] || PRODUCT_CARE_DEFAULTS.Camisas;
+  const compositionText = (product.composition || '').trim();
+  const fitNotesText = (product.fit_notes || '').trim();
+  const careInstructionsText = (product.care_instructions || '').trim();
+  const hasFabricDetails = Boolean(compositionText || fitNotesText || careInstructionsText);
 
   function handleSelectColor(colorName, idx) {
     setSelectedColor(colorName);
@@ -222,11 +223,11 @@ export default function ProductDetailPage() {
       <div className="mt-6 flex flex-col gap-8 sm:mt-8 lg:grid lg:grid-cols-2 lg:gap-12">
         {/* Columna izquierda: Galería editorial 4:5 */}
         <div>
-          <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-[#F5F3EE]">
+          <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-[28px] bg-[#F5F3EE] ring-1 ring-[#E5E5E0]">
             <img
               src={images[imageIndex]}
               alt={product.name}
-              className="block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+              className="absolute inset-0 block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
             />
 
             {images.length > 1 && (
@@ -522,38 +523,45 @@ export default function ProductDetailPage() {
 
             {/* Acordeones de Composición/Cuidados y Envío/Cambios */}
             <div className="mt-8 divide-y divide-[#E5E5E0] border-t border-[#E5E5E0]">
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(openAccordion === 'details' ? '' : 'details')
-                  }
-                  className="flex w-full items-center justify-between py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#2D2D2D]"
-                >
-                  <span>Tela, Calce y Cuidados</span>
-                  {openAccordion === 'details' ? (
-                    <ChevronUp className="h-4 w-4 text-[#2D2D2D]/60" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-[#2D2D2D]/60" />
+              {hasFabricDetails && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenAccordion(openAccordion === 'details' ? '' : 'details')
+                    }
+                    className="flex w-full items-center justify-between py-4 text-left text-xs font-semibold uppercase tracking-wider text-[#2D2D2D]"
+                  >
+                    <span>Tela, Calce y Cuidados</span>
+                    {openAccordion === 'details' ? (
+                      <ChevronUp className="h-4 w-4 text-[#2D2D2D]/60" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[#2D2D2D]/60" />
+                    )}
+                  </button>
+                  {openAccordion === 'details' && (
+                    <div className="space-y-2.5 pb-4 text-xs leading-relaxed text-[#2D2D2D]/75">
+                      {compositionText && (
+                        <p>
+                          <strong className="text-[#2D2D2D]">Composición:</strong>{' '}
+                          {compositionText}
+                        </p>
+                      )}
+                      {fitNotesText && (
+                        <p>
+                          <strong className="text-[#2D2D2D]">Calce:</strong> {fitNotesText}
+                        </p>
+                      )}
+                      {careInstructionsText && (
+                        <p>
+                          <strong className="text-[#2D2D2D]">Cuidados de lavado:</strong>{' '}
+                          {careInstructionsText}
+                        </p>
+                      )}
+                    </div>
                   )}
-                </button>
-                {openAccordion === 'details' && (
-                  <div className="space-y-2.5 pb-4 text-xs leading-relaxed text-[#2D2D2D]/75">
-                    <p>
-                      <strong className="text-[#2D2D2D]">Composición:</strong>{' '}
-                      {product.composition || careInfo.composition}
-                    </p>
-                    <p>
-                      <strong className="text-[#2D2D2D]">Calce:</strong>{' '}
-                      {product.fit || careInfo.fit}
-                    </p>
-                    <p>
-                      <strong className="text-[#2D2D2D]">Cuidados de lavado:</strong>{' '}
-                      {product.care || careInfo.care}
-                    </p>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
 
               <div>
                 <button
@@ -575,17 +583,17 @@ export default function ProductDetailPage() {
                     <p className="flex items-start gap-2">
                       <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#9CAF88]" />
                       <span>
-                        Envío gratuito en compras superiores a $150.000 COP. Entrega estimada
-                        de 2 a 4 días hábiles con confirmación exacta en mapa.
+                        {freeShippingThreshold > 0
+                          ? `Envío gratuito en compras superiores a ${formatPrice(freeShippingThreshold)}.`
+                          : 'Envío gratuito en todas tus compras.'}
                       </span>
                     </p>
-                    <p className="flex items-start gap-2">
-                      <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[#9CAF88]" />
-                      <span>
-                        Cambios de talla sin costo adicional durante los primeros 15 días
-                        calendario con la prenda en estado original.
-                      </span>
-                    </p>
+                    {shippingPolicy && (
+                      <p className="flex items-start gap-2 whitespace-pre-line">
+                        <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[#9CAF88]" />
+                        <span>{shippingPolicy}</span>
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
