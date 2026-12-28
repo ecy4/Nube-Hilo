@@ -18,7 +18,7 @@ function loadStorage(key, fallback) {
 }
 
 export function CartProvider({ children }) {
-  const { freeShippingThreshold } = useStoreSettings();
+  const { freeShippingThreshold, standardShippingCost } = useStoreSettings();
   const [items, setItems] = useState(() => loadStorage(STORAGE_KEY, []));
   const [savedItems, setSavedItems] = useState(() => loadStorage(SAVED_KEY, []));
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -137,9 +137,13 @@ export function CartProvider({ children }) {
     try {
       const verified = await validateCouponCode(rawCode, currentSubtotal);
       setAppliedCoupon(verified);
+      const label =
+        verified.discountType === 'fixed'
+          ? `-$${verified.discountValue.toLocaleString('es-CO')}`
+          : `-${verified.discountValue}%`;
       return {
         ok: true,
-        message: `Cupón ${verified.code} aplicado (-${verified.percent}%).`,
+        message: `Cupón ${verified.code} aplicado (${label}).`,
       };
     } catch (err) {
       return {
@@ -160,18 +164,26 @@ export function CartProvider({ children }) {
 
   const summary = useMemo(() => {
     const threshold = Number(freeShippingThreshold) || 150000;
+    const flatShipping = Number(standardShippingCost ?? FLAT_SHIPPING_COST);
     const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
     const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
     const isCouponEligible =
       appliedCoupon && subtotal > 0 && subtotal >= (appliedCoupon.minSubtotal || 0);
-    const discountAmount = isCouponEligible
-      ? Math.round((subtotal * appliedCoupon.percent) / 100)
-      : 0;
+    let discountAmount = 0;
+    if (isCouponEligible) {
+      if (appliedCoupon.discountType === 'fixed') {
+        discountAmount = Math.min(Number(appliedCoupon.discountValue || 0), subtotal);
+      } else {
+        discountAmount = Math.round(
+          (subtotal * Number(appliedCoupon.discountValue ?? appliedCoupon.percent ?? 0)) / 100
+        );
+      }
+    }
     const discountedSubtotal = Math.max(subtotal - discountAmount, 0);
 
     const shippingCost =
-      discountedSubtotal === 0 || discountedSubtotal >= threshold ? 0 : FLAT_SHIPPING_COST;
+      discountedSubtotal === 0 || discountedSubtotal >= threshold ? 0 : flatShipping;
     const total = discountedSubtotal + shippingCost;
     const missingForFreeShipping = Math.max(threshold - discountedSubtotal, 0);
 
@@ -184,7 +196,7 @@ export function CartProvider({ children }) {
       missingForFreeShipping,
       freeShippingThreshold: threshold,
     };
-  }, [items, appliedCoupon, freeShippingThreshold]);
+  }, [items, appliedCoupon, freeShippingThreshold, standardShippingCost]);
 
   const value = {
     items,

@@ -432,6 +432,7 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
     {"id":"bank_transfer","label":"Transferencia bancaria","enabled":false,"description":"Transferencia directa con comprobante"}
   ]'::jsonb,
   free_shipping_threshold numeric(12, 2) NOT NULL DEFAULT 150000 CHECK (free_shipping_threshold >= 0),
+  standard_shipping_cost numeric(12, 2) NOT NULL DEFAULT 12000 CHECK (standard_shipping_cost >= 0),
   whatsapp_number text DEFAULT '',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -440,8 +441,9 @@ INSERT INTO public.store_settings (key)
 VALUES ('general')
 ON CONFLICT (key) DO NOTHING;
 
--- Columnas CMS para store_settings (idempotentes)
+-- Columnas CMS y envíos para store_settings (idempotentes)
 ALTER TABLE public.store_settings
+  ADD COLUMN IF NOT EXISTS standard_shipping_cost numeric(12, 2) NOT NULL DEFAULT 12000,
   ADD COLUMN IF NOT EXISTS hero jsonb NOT NULL DEFAULT '{
     "enabled": true,
     "badge": "Colección Esencial 2026",
@@ -499,12 +501,25 @@ CREATE INDEX IF NOT EXISTS idx_user_favorites_user_id
 CREATE TABLE IF NOT EXISTS public.coupons (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text UNIQUE NOT NULL CHECK (char_length(trim(code)) BETWEEN 3 AND 40),
-  discount_percent integer NOT NULL CHECK (discount_percent BETWEEN 1 AND 90),
+  discount_type text NOT NULL DEFAULT 'percent' CHECK (discount_type IN ('percent', 'fixed')),
+  discount_value numeric(12, 2) NOT NULL DEFAULT 10 CHECK (discount_value > 0),
+  discount_percent integer NOT NULL DEFAULT 10 CHECK (discount_percent BETWEEN 0 AND 90),
   min_subtotal numeric(12, 2) NOT NULL DEFAULT 0 CHECK (min_subtotal >= 0),
+  min_purchase numeric(12, 2) NOT NULL DEFAULT 0 CHECK (min_purchase >= 0),
+  max_uses integer CHECK (max_uses IS NULL OR max_uses > 0),
+  used_count integer NOT NULL DEFAULT 0 CHECK (used_count >= 0),
   is_active boolean NOT NULL DEFAULT true,
   expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.coupons
+  ADD COLUMN IF NOT EXISTS discount_type text NOT NULL DEFAULT 'percent',
+  ADD COLUMN IF NOT EXISTS discount_value numeric(12, 2) NOT NULL DEFAULT 10,
+  ADD COLUMN IF NOT EXISTS min_purchase numeric(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS max_uses integer,
+  ADD COLUMN IF NOT EXISTS used_count integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 
 -- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
 GRANT USAGE ON SCHEMA public TO anon, authenticated;

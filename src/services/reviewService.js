@@ -70,3 +70,16 @@ export async function deleteProductReview(reviewId) {
   const { error } = await supabase.from('product_reviews').delete().eq('id', reviewId);
   if (error) throw error;
 }
+
+export async function getAllReviewsForAdmin() {
+  assertSupabase();
+  const { data, error } = await supabase
+    .from('product_reviews')
+    .select(
+      'id, product_id, user_id, author_name, rating, size_bought, comment, created_at, products(id, name, slug)'
+    )
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}

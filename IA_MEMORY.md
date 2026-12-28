@@ -78,7 +78,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
 - [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
 - [x] Eliminación total de mocks, datos demo y pagos simulados; persistencia 100% real en Supabase (`user_favorites`, `coupons`, `store_settings`, `products`, `product_reviews`, `orders`)
-- [x] CMS completo de Apariencia/Contenido en `/admin?tab=appearance` (Hero, Marca/Header/Footer, Categorías y bucket `store-assets`) conectado en tiempo real a toda la tienda vía `useStoreSettings()`
+- [x] Panel Admin (`/admin`) completo en 7 pestañas (`Resumen`, `Prendas`, `Pedidos`, `Cupones`, `Apariencia` CMS, `Reseñas` moderación, `Pagos y Envíos`) 100% persistido en Supabase (`coupons`, `product_reviews`, `store_settings` y `store-assets`)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

@@ -9,20 +9,22 @@ import {
   Eye,
   EyeOff,
   MapPin,
+  MessageSquare,
   Package,
   Palette,
   Plus,
-  Settings,
   ShoppingBag,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
+import CouponsAdminPanel from '../components/admin/CouponsAdminPanel';
 import ProductFormModal from '../components/admin/ProductFormModal';
+import ReviewsAdminPanel from '../components/admin/ReviewsAdminPanel';
 import StorefrontCmsPanel from '../components/admin/StorefrontCmsPanel';
 import { useStoreSettings } from '../context/StoreSettingsContext';
-import { createCoupon, deleteCoupon, getAllCoupons } from '../services/couponService';
 import { getAllOrders, updateOrderStatus } from '../services/orderService';
 import {
   createProduct,
@@ -38,8 +40,17 @@ const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 
 export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const tab = ['overview', 'products', 'orders', 'appearance', 'settings'].includes(tabParam)
-    ? tabParam
+  const normalizedTab = tabParam === 'settings' ? 'payments' : tabParam;
+  const tab = [
+    'overview',
+    'products',
+    'orders',
+    'coupons',
+    'appearance',
+    'reviews',
+    'payments',
+  ].includes(normalizedTab)
+    ? normalizedTab
     : 'overview';
 
   const { settings, saveStoreSettings } = useStoreSettings();
@@ -47,19 +58,19 @@ export default function AdminDashboard() {
   const [draftFreeShipping, setDraftFreeShipping] = useState(
     settings.free_shipping_threshold ?? 150000
   );
+  const [draftStandardShipping, setDraftStandardShipping] = useState(
+    settings.standard_shipping_cost ?? 12000
+  );
   const [draftWhatsapp, setDraftWhatsapp] = useState(settings.whatsapp_number || '');
   const [customMethodLabel, setCustomMethodLabel] = useState('');
   const [customMethodDesc, setCustomMethodDesc] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsFeedback, setSettingsFeedback] = useState('');
-  const [coupons, setCoupons] = useState([]);
-  const [newCouponCode, setNewCouponCode] = useState('');
-  const [newCouponPercent, setNewCouponPercent] = useState(10);
-  const [newCouponMin, setNewCouponMin] = useState(0);
 
   useEffect(() => {
     setDraftMethods(settings.payment_methods || []);
     setDraftFreeShipping(settings.free_shipping_threshold ?? 150000);
+    setDraftStandardShipping(settings.standard_shipping_cost ?? 12000);
     setDraftWhatsapp(settings.whatsapp_number || '');
   }, [settings]);
 
@@ -99,16 +110,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      getProducts({ includeInactive: true }),
-      getAllOrders(),
-      getAllCoupons().catch(() => []),
-    ])
-      .then(([{ data: prodList }, orderList, couponList]) => {
+    Promise.all([getProducts({ includeInactive: true }), getAllOrders()])
+      .then(([{ data: prodList }, orderList]) => {
         if (!active) return;
         setProducts(prodList);
         setOrders(orderList);
-        setCoupons(couponList);
       })
       .catch((err) => {
         if (active) {
@@ -244,43 +250,16 @@ export default function AdminDashboard() {
       await saveStoreSettings({
         payment_methods: draftMethods,
         free_shipping_threshold: Number(draftFreeShipping) || 0,
+        standard_shipping_cost: Number(draftStandardShipping) || 0,
         whatsapp_number: draftWhatsapp,
       });
-      setSettingsFeedback('Configuración global guardada y aplicada a toda la tienda.');
+      setSettingsFeedback('Configuración de pagos y envíos guardada en Supabase.');
     } catch (err) {
       setActionError(
         getFriendlyErrorMessage(err, 'No pudimos guardar la configuración en Supabase.')
       );
     } finally {
       setSavingSettings(false);
-    }
-  }
-
-  async function handleCreateCoupon(e) {
-    e.preventDefault();
-    setActionError('');
-    try {
-      const created = await createCoupon({
-        code: newCouponCode,
-        discountPercent: newCouponPercent,
-        minSubtotal: newCouponMin,
-      });
-      setCoupons((prev) => [created, ...prev]);
-      setNewCouponCode('');
-      setNewCouponPercent(10);
-      setNewCouponMin(0);
-    } catch (err) {
-      setActionError(getFriendlyErrorMessage(err, 'No se pudo crear el cupón.'));
-    }
-  }
-
-  async function handleDeleteCoupon(id) {
-    setActionError('');
-    try {
-      await deleteCoupon(id);
-      setCoupons((prev) => prev.filter((c) => c.id !== id));
-    } catch (err) {
-      setActionError(getFriendlyErrorMessage(err, 'No se pudo eliminar el cupón.'));
     }
   }
 
@@ -297,19 +276,21 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-wrap lg:overflow-visible lg:pb-0">
           {[
             { id: 'overview', label: 'Resumen', icon: BarChart3 },
             { id: 'products', label: 'Prendas', icon: ShoppingBag },
             { id: 'orders', label: 'Pedidos', icon: Package },
-            { id: 'appearance', label: 'Apariencia / Contenido', icon: Palette },
-            { id: 'settings', label: 'Pagos / Cupones', icon: Settings },
+            { id: 'coupons', label: 'Cupones', icon: Tag },
+            { id: 'appearance', label: 'Apariencia', icon: Palette },
+            { id: 'reviews', label: 'Reseñas', icon: MessageSquare },
+            { id: 'payments', label: 'Pagos y Envíos', icon: CreditCard },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-all ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-all ${
                 tab === id
                   ? 'bg-[#2D2D2D] text-[#FAF9F6]'
                   : 'border border-[#E5E5E0] bg-white text-[#2D2D2D] hover:border-[#D4C5B9]'
@@ -646,11 +627,17 @@ export default function AdminDashboard() {
             </div>
           )}
 
+          {/* TAB: CUPONES */}
+          {tab === 'coupons' && <CouponsAdminPanel />}
+
           {/* TAB: APARIENCIA / CONTENIDO (CMS) */}
           {tab === 'appearance' && <StorefrontCmsPanel />}
 
-          {/* TAB: CONFIGURACIÓN / PAGOS */}
-          {tab === 'settings' && (
+          {/* TAB: RESEÑAS */}
+          {tab === 'reviews' && <ReviewsAdminPanel />}
+
+          {/* TAB: PAGOS Y ENVÍOS */}
+          {tab === 'payments' && (
             <div className="mt-8 space-y-6">
               {settingsFeedback && (
                 <div className="flex items-center gap-2 rounded-2xl border border-[#9CAF88] bg-[#9CAF88]/20 px-4 py-3 text-xs text-[#2D2D2D]">
@@ -722,15 +709,15 @@ export default function AdminDashboard() {
                   </div>
                 </section>
 
-                {/* Ajustes generales */}
+                {/* Ajustes de envíos y soporte */}
                 <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
                   <h2 className="text-base font-semibold text-[#2D2D2D]">
-                    Ajustes Generales de Tienda
+                    Configuración de Envíos y Soporte
                   </h2>
-                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Monto mínimo para envío gratis (COP)
+                        Envío gratis desde (COP)
                       </label>
                       <input
                         type="number"
@@ -743,7 +730,20 @@ export default function AdminDashboard() {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
-                        Número WhatsApp de soporte (ej. 573001234567)
+                        Costo de envío estándar (COP)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1000}
+                        value={draftStandardShipping}
+                        onChange={(e) => setDraftStandardShipping(e.target.value)}
+                        className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
+                        WhatsApp soporte (ej. 573001234567)
                       </label>
                       <input
                         type="text"
@@ -798,72 +798,6 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </form>
-
-              {/* Gestión real de cupones en Supabase */}
-              <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
-                <h3 className="text-sm font-semibold text-[#2D2D2D]">
-                  Cupones de descuento (Supabase)
-                </h3>
-                <form
-                  onSubmit={handleCreateCoupon}
-                  className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4"
-                >
-                  <input
-                    required
-                    value={newCouponCode}
-                    onChange={(e) => setNewCouponCode(e.target.value)}
-                    placeholder="Código de cupón"
-                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs uppercase focus:border-[#2D2D2D] focus:outline-none"
-                  />
-                  <input
-                    required
-                    type="number"
-                    min={1}
-                    max={90}
-                    value={newCouponPercent}
-                    onChange={(e) => setNewCouponPercent(e.target.value)}
-                    placeholder="% Descuento"
-                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
-                    value={newCouponMin}
-                    onChange={(e) => setNewCouponMin(e.target.value)}
-                    placeholder="Compra mínima COP"
-                    className="rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-xs focus:border-[#2D2D2D] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#2D2D2D] px-4 text-xs font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Crear cupón
-                  </button>
-                </form>
-
-                {coupons.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {coupons.map((c) => (
-                      <span
-                        key={c.id}
-                        className="inline-flex items-center gap-2 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3 py-1.5 text-xs text-[#2D2D2D]"
-                      >
-                        <strong>{c.code}</strong> (-{c.discount_percent}%)
-                        {Number(c.min_subtotal) > 0 && ` • mín ${formatPrice(c.min_subtotal)}`}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCoupon(c.id)}
-                          className="text-[#2D2D2D]/45 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </section>
             </div>
           )}
         </>

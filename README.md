@@ -25,12 +25,14 @@
 - **Checkout y Ubicación Exacta:** Servicio de pagos desacoplado (`/src/services/paymentService.js`) y mapa Leaflet interactivo con pin arrastrable.
 - **Historial de Pedidos (`/mis-pedidos`):** Vista protegida con compras anteriores, estado del envío y mapa de entrega.
 
-### Administrador (`/admin`)
-- **Dashboard con KPIs:** Ventas totales, pedidos del mes, productos activos, alertas de stock bajo y gráfico de ingresos recientes (100% desde Supabase).
-- **Gestión de Prendas (CRUD):** Creación y edición de productos, stock por talla, colores, etiquetas (`tags`), estado activo/oculto y carga de múltiples imágenes en Supabase Storage (`product-images`).
-- **Control de Pedidos:** Listado de órdenes en tiempo real, visualización del pin de entrega en el mapa y actualización de estado (`Pendiente`, `En preparación`, `Enviado`, `Entregado`).
-- **CMS de Apariencia / Contenido (`?tab=appearance`):** Editor en vivo con vista previa para modificar el **Banner Principal (Hero)** (visibilidad, textos, botones, bloques de confianza, foto en Supabase Storage `store-assets`, tarjeta flotante y colores), **Identidad de Marca** (nombre, logo, barra de anuncio superior, descripción y redes del Footer) y **Gestor de Categorías** (crear, renombrar, reordenar y activar/desactivar).
-- **Pagos y Cupones (`?tab=settings`):** Activación/desactivación global de métodos de pago (`store_settings`), monto de envío gratis, WhatsApp de soporte y gestión real de cupones (`coupons`).
+### Administrador (`/admin`) — 7 Pestañas
+1. **Resumen:** KPIs reales y gráfico de ingresos de los últimos 7 días.
+2. **Prendas:** CRUD completo con stock por talla, colores, etiquetas (`tags`) e imágenes en Supabase Storage (`product-images`).
+3. **Pedidos:** Lista de órdenes reales, mapa con pin del cliente y actualización de estado.
+4. **Cupones (`public.coupons`):** CRUD completo con descuento por porcentaje o monto fijo, compra mínima, fecha de vencimiento, límite y contador de usos reales.
+5. **Apariencia (CMS en `public.store_settings` + Storage `store-assets`):** Editor con vista previa para Banner Principal (Hero), Marca/Header/Footer y Gestor de Categorías.
+6. **Reseñas (`public.product_reviews`):** Moderación y eliminación de comentarios publicados por clientes.
+7. **Pagos y Envíos:** Activación/desactivación global de métodos de pago, monto de envío gratis, costo de envío estándar y WhatsApp de soporte.
 
 ---
 
