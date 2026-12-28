@@ -11,13 +11,18 @@ GRANT USAGE ON SCHEMA private TO anon, authenticated;
 -- 2. Asegurar columnas existentes en tablas previas (sin alterar ni borrar datos)
 ALTER TABLE IF EXISTS public.profiles
   ADD COLUMN IF NOT EXISTS full_name text,
+  ADD COLUMN IF NOT EXISTS display_name text,
   ADD COLUMN IF NOT EXISTS phone text,
+  ADD COLUMN IF NOT EXISTS document_id text,
+  ADD COLUMN IF NOT EXISTS birth_date date,
+  ADD COLUMN IF NOT EXISTS preferences jsonb NOT NULL DEFAULT '{"newsletter": true, "order_whatsapp": true, "order_email": true}'::jsonb,
   ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'customer',
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
 ALTER TABLE IF EXISTS public.products
   ADD COLUMN IF NOT EXISTS slug text,
   ADD COLUMN IF NOT EXISTS description text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS sizes text[] NOT NULL DEFAULT ARRAY['XS', 'S', 'M', 'L', 'XL'],
   ADD COLUMN IF NOT EXISTS stock_by_size jsonb NOT NULL DEFAULT '{"XS": 0, "S": 0, "M": 0, "L": 0, "XL": 0}'::jsonb,
   ADD COLUMN IF NOT EXISTS total_stock integer NOT NULL DEFAULT 0,
@@ -369,6 +374,50 @@ CREATE TABLE IF NOT EXISTS public.product_reviews (
 CREATE INDEX IF NOT EXISTS idx_product_reviews_product_created
   ON public.product_reviews (product_id, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_products_tags_gin
+  ON public.products USING GIN (tags);
+
+-- 6B. Libreta de direcciones de usuario (user_addresses)
+CREATE TABLE IF NOT EXISTS public.user_addresses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  label text NOT NULL CHECK (char_length(trim(label)) BETWEEN 2 AND 50),
+  recipient_name text NOT NULL CHECK (char_length(trim(recipient_name)) BETWEEN 2 AND 120),
+  phone text NOT NULL CHECK (char_length(trim(phone)) BETWEEN 7 AND 30),
+  country text NOT NULL DEFAULT 'Colombia',
+  department text NOT NULL,
+  city text NOT NULL,
+  neighborhood text NOT NULL,
+  address_line text NOT NULL,
+  details text DEFAULT '',
+  lat double precision NOT NULL CHECK (lat BETWEEN -90 AND 90),
+  lng double precision NOT NULL CHECK (lng BETWEEN -180 AND 180),
+  is_default boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_addresses_user_id
+  ON public.user_addresses (user_id, is_default DESC, created_at DESC);
+
+-- 6C. Preferencias seguras de métodos de pago (NUNCA almacena PAN completo ni CVV)
+CREATE TABLE IF NOT EXISTS public.user_payment_methods (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  type text NOT NULL CHECK (type IN ('card', 'nequi', 'daviplata', 'pse')),
+  label text NOT NULL CHECK (char_length(trim(label)) BETWEEN 2 AND 80),
+  brand text,
+  last4 text CHECK (last4 IS NULL OR last4 ~ '^[0-9]{4}$'),
+  gateway_token text,
+  phone_account text,
+  is_default boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_payment_methods_user_id
+  ON public.user_payment_methods (user_id, is_default DESC, created_at DESC);
+
 -- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.products, public.product_reviews TO anon, authenticated;
@@ -377,12 +426,16 @@ GRANT SELECT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, UPDATE ON public.orders TO authenticated;
 GRANT SELECT ON public.order_items TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_addresses TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_payment_methods TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_addresses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_payment_methods ENABLE ROW LEVEL SECURITY;
 
 -- PROFILES
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
@@ -483,6 +536,58 @@ CREATE POLICY "Authors or admins can delete reviews"
   ON public.product_reviews FOR DELETE
   TO authenticated
   USING ((SELECT auth.uid()) = user_id OR private.is_admin());
+
+-- USER_ADDRESSES (estricto: cada usuario solo gestiona sus propias direcciones)
+DROP POLICY IF EXISTS "Users manage own addresses select" ON public.user_addresses;
+CREATE POLICY "Users manage own addresses select"
+  ON public.user_addresses FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own addresses insert" ON public.user_addresses;
+CREATE POLICY "Users manage own addresses insert"
+  ON public.user_addresses FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own addresses update" ON public.user_addresses;
+CREATE POLICY "Users manage own addresses update"
+  ON public.user_addresses FOR UPDATE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own addresses delete" ON public.user_addresses;
+CREATE POLICY "Users manage own addresses delete"
+  ON public.user_addresses FOR DELETE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+-- USER_PAYMENT_METHODS (estricto: cada usuario solo gestiona sus propios métodos)
+DROP POLICY IF EXISTS "Users manage own payment methods select" ON public.user_payment_methods;
+CREATE POLICY "Users manage own payment methods select"
+  ON public.user_payment_methods FOR SELECT
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own payment methods insert" ON public.user_payment_methods;
+CREATE POLICY "Users manage own payment methods insert"
+  ON public.user_payment_methods FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own payment methods update" ON public.user_payment_methods;
+CREATE POLICY "Users manage own payment methods update"
+  ON public.user_payment_methods FOR UPDATE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Users manage own payment methods delete" ON public.user_payment_methods;
+CREATE POLICY "Users manage own payment methods delete"
+  ON public.user_payment_methods FOR DELETE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id);
 
 -- 8. Storage: Bucket 'product-images' (límite 5 MB y MIME seguros)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

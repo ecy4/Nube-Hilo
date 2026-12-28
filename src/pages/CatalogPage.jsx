@@ -1,11 +1,13 @@
-import { ArrowDownRight, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { ArrowDownRight, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
+import SearchAutocomplete from '../components/SearchAutocomplete';
 import { useAuth } from '../context/AuthContext';
-import { HERO_EDITORIAL_IMAGE, PRODUCT_CATEGORIES } from '../data/mockProducts';
+import { HERO_EDITORIAL_IMAGE, POPULAR_SEARCH_TAGS, PRODUCT_CATEGORIES } from '../data/mockProducts';
 import { getProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
+import { matchesProductSearch } from '../utils/search';
 
 const DEFAULT_MAX_PRICE = 350000;
 
@@ -21,6 +23,7 @@ export default function CatalogPage({ autoFocusSearch = false }) {
 
   // Estado derivado de la URL para sincronización real con botones Atrás / Adelante
   const search = searchParams.get('q') || '';
+  const activeTag = searchParams.get('tag') || '';
   const category = PRODUCT_CATEGORIES.includes(searchParams.get('category'))
     ? searchParams.get('category')
     : 'Todas';
@@ -78,18 +81,12 @@ export default function CatalogPage({ autoFocusSearch = false }) {
   }
 
   const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
     const list = products.filter((p) => {
-      const matchesQuery =
-        !query ||
-        p.name.toLowerCase().includes(query) ||
-        (p.description || '').toLowerCase().includes(query) ||
-        p.category.toLowerCase().includes(query);
-
+      const matchesQueryAndTag = matchesProductSearch(p, search, activeTag);
       const matchesCategory = category === 'Todas' || p.category === category;
       const matchesPrice = Number(p.price) <= maxPrice;
 
-      return matchesQuery && matchesCategory && matchesPrice;
+      return matchesQueryAndTag && matchesCategory && matchesPrice;
     });
 
     if (sortBy === 'price-asc') {
@@ -99,10 +96,11 @@ export default function CatalogPage({ autoFocusSearch = false }) {
       return [...list].sort((a, b) => Number(b.price) - Number(a.price));
     }
     return list;
-  }, [products, search, category, maxPrice, sortBy]);
+  }, [products, search, activeTag, category, maxPrice, sortBy]);
 
   const hasActiveFilters =
     Boolean(search) ||
+    Boolean(activeTag) ||
     category !== 'Todas' ||
     sortBy !== 'featured' ||
     maxPrice !== DEFAULT_MAX_PRICE;
@@ -238,27 +236,18 @@ export default function CatalogPage({ autoFocusSearch = false }) {
         className="mt-8 scroll-mt-20 space-y-4 rounded-3xl border border-[#E5E5E0] bg-white p-4 sm:mt-10 sm:p-6"
       >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-          {/* Buscador */}
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/45" />
-            <input
-              ref={searchInputRef}
-              type="text"
+          {/* Buscador con autocompletado e historial */}
+          <div className="flex-1">
+            <SearchAutocomplete
+              products={products}
               value={search}
-              onChange={(e) => updateQueryParam({ q: e.target.value }, { replace: true })}
-              placeholder="Buscar camisas, lino, abrigos, tejidos..."
-              className="min-h-[44px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-11 pr-10 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
+              onChange={(val) => updateQueryParam({ q: val }, { replace: true })}
+              onSubmitQuery={(val) => updateQueryParam({ q: val }, { replace: false })}
+              onSelectTag={(tag) =>
+                updateQueryParam({ tag: activeTag === tag ? '' : tag }, { replace: false })
+              }
+              inputRef={searchInputRef}
             />
-            {search && (
-              <button
-                type="button"
-                onClick={() => updateQueryParam({ q: '' })}
-                aria-label="Limpiar búsqueda"
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#2D2D2D]/45 hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
 
           {/* Precio máximo y orden apilados en móvil */}
@@ -291,6 +280,31 @@ export default function CatalogPage({ autoFocusSearch = false }) {
               <option value="price-desc">Precio: mayor a menor</option>
             </select>
           </div>
+        </div>
+
+        {/* Chips rápidos de etiquetas populares */}
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#2D2D2D]/50">
+            <Tag className="h-3 w-3 text-[#9CAF88]" />
+            Populares:
+          </span>
+          {POPULAR_SEARCH_TAGS.map(({ label, tag }) => {
+            const selected = activeTag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => updateQueryParam({ tag: selected ? '' : tag })}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium transition-all ${
+                  selected
+                    ? 'border-[#9CAF88] bg-[#9CAF88]/25 text-[#2D2D2D]'
+                    : 'border-[#E5E5E0]/80 bg-white text-[#2D2D2D]/70 hover:border-[#D4C5B9] hover:text-[#2D2D2D]'
+                }`}
+              >
+                #{label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Categorías con scroll horizontal en móvil y contador */}

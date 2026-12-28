@@ -21,6 +21,8 @@ export default function ProductFormModal({ product, onClose, onSave }) {
       : [{ name: 'Arena', hex: '#D4C5B9' }]
   );
   const [images, setImages] = useState(product?.images || []);
+  const [tags, setTags] = useState(Array.isArray(product?.tags) ? product.tags : []);
+  const [newTag, setNewTag] = useState('');
   const [newColorName, setNewColorName] = useState('');
   const [newColorHex, setNewColorHex] = useState('#9CAF88');
   const [uploading, setUploading] = useState(false);
@@ -42,6 +44,23 @@ export default function ProductFormModal({ product, onClose, onSave }) {
 
   function handleRemoveColor(idx) {
     setColors((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function handleAddTag() {
+    const clean = newTag
+      .trim()
+      .toLowerCase()
+      .replace(/^#/, '');
+    if (!clean || tags.includes(clean)) {
+      setNewTag('');
+      return;
+    }
+    setTags((prev) => [...prev, clean]);
+    setNewTag('');
+  }
+
+  function handleRemoveTag(tagToRemove) {
+    setTags((prev) => prev.filter((t) => t !== tagToRemove));
   }
 
   async function handleFileUpload(e) {
@@ -80,6 +99,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
           sizes: activeSizes,
           stock_by_size: stockBySize,
           colors,
+          tags,
           images,
           is_active: isActive,
         },
@@ -241,6 +261,53 @@ export default function ProductFormModal({ product, onClose, onSave }) {
               >
                 <Plus className="h-3.5 w-3.5" />
                 Agregar
+              </button>
+            </div>
+          </div>
+
+          {/* Etiquetas de búsqueda (tags) */}
+          <div>
+            <label className="mb-2 block text-xs font-medium text-[#2D2D2D]/75">
+              Etiquetas de búsqueda (ej. camisa, lino, pantalon, zapatos, joyeria)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3 py-1 text-xs text-[#2D2D2D]"
+                >
+                  #{tag}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveTag(tag)}
+                    className="text-[#2D2D2D]/45 hover:text-red-500"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="text"
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddTag();
+                  }
+                }}
+                placeholder="Agregar etiqueta (ej. lino, basicos)"
+                className="flex-1 rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#2D2D2D] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleAddTag}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#E5E5E0] bg-white px-3 py-2 text-xs font-medium hover:border-[#2D2D2D]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir
               </button>
             </div>
           </div>

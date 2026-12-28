@@ -44,7 +44,10 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - `src/services/paymentService.js` — Pasarela desacoplada (`mock`, `wompi`, `mercadopago`, `stripe`).
 - `src/pages/CatalogPage.jsx` — Hero editorial dividido, buscador, filtros sincronizados con URL y grid con `ProductCard` estilizado.
 - `src/pages/ProductDetailPage.jsx` — Vista dedicada (`/producto/:id` y `/prenda/:id`) con galería 3:4, guía de tallas (`SizeGuideModal`), acordeones de cuidados/envíos, prendas relacionadas y reseñas (`ProductReviews`).
-- `src/pages/NotFoundPage.jsx` — Página 404 minimalista con retorno al inicio y acceso a `/search`.
+- `src/services/accountService.js` — Perfil extendido, libreta de direcciones (`user_addresses`), métodos de pago seguros (`user_payment_methods`) y cambio de contraseña.
+- `src/components/SearchAutocomplete.jsx` — Buscador con autocompletado sin tildes, etiquetas (`tags`) e historial en `localStorage`.
+- `src/pages/CartPage.jsx` — Carrito completo (`/carrito`) con cambio de talla/cantidad, *Guardar para después*, cupones (`BIENVENIDA10`, `NUBE15`) y recomendaciones.
+- `src/pages/AccountPage.jsx` — Centro de cuenta (`/cuenta`) estilo Amazon/Mercado Libre con pestañas sincronizadas en URL (`perfil`, `direcciones`, `pagos`, `seguridad`).
 - `src/pages/CheckoutPage.jsx` — Formulario de dirección detallada, mapa interactivo y pago.
 - `src/pages/AuthPage.jsx` — Registro e inicio de sesión con Supabase Auth.
 - `src/pages/OrdersPage.jsx` — Historial de pedidos protegido con mapa de entrega.
@@ -61,6 +64,9 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
 - [x] Vista de Detalle de Prenda (`/producto/:id`), Guía de Tallas, Prendas Relacionadas y Reseñas (`public.product_reviews` con RLS)
 - [x] Optimización Desktop (`max-w-[1440px]`, grid 4 columnas en `xl`, Hero 6/6) y Mobile-first (menú hamburguesa en drawer, categorías con scroll horizontal suave, botones táctiles `>= 44px`, tablas `overflow-x-auto` y `overflow-x-hidden` global)
+- [x] Buscador inteligente con `tags` (índice GIN), autocompletado, chips populares e historial en `localStorage`
+- [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
+- [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`) y seguridad/preferencias
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

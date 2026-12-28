@@ -18,11 +18,12 @@
 ## Funcionalidades Principales
 
 ### Cliente
-- **Catálogo interactivo:** Grid de prendas con carrusel de imágenes, selector de tallas (`XS`, `S`, `M`, `L`, `XL`), selector de colores, buscador en tiempo real y filtros por categoría y precio.
-- **Carrito deslizable (Drawer):** Persistente en `localStorage`, con cálculo de subtotal y costo de envío.
-- **Checkout desacoplado:** Servicio de pagos (`/src/services/paymentService.js`) preparado para integrar Wompi, Mercado Pago o Stripe mediante variables de entorno.
-- **Ubicación detallada + Mapa interactivo:** Formulario completo de envío con mapa Leaflet y pin arrastrable para confirmar coordenadas exactas (`lat`, `lng`).
-- **Autenticación e Historial:** Registro/inicio de sesión con Supabase Auth y vista protegida con historial de compras, estado del envío y mapa de entrega.
+- **Catálogo y Buscador Inteligente (`/search`):** Grid responsivo (hasta 4 columnas en escritorio) con autocompletado sin distinción de tildes, búsqueda por etiquetas (`tags`), chips populares, historial reciente en `localStorage` y filtros sincronizados con la URL.
+- **Vista de Detalle (`/producto/:id`):** Galería `3:4`, guía de tallas, cuidados, prendas relacionadas y reseñas verificadas (`product_reviews`).
+- **Carrito Completo (Drawer + `/carrito`):** Cambio de talla y cantidad en línea, *Guardar para después*, cupones de descuento (`BIENVENIDA10`, `NUBE15`), barra de envío gratis y recomendaciones *"Te podría interesar"*.
+- **Centro de Cuenta (`/cuenta`):** Gestión de perfil, libreta de múltiples direcciones con mapa Leaflet (seleccionables en 1 clic en checkout), preferencias seguras de pago (tarjeta con últimos 4 dígitos, Nequi, Daviplata, PSE — sin almacenar PAN completo ni CVV), cambio de contraseña y preferencias de notificaciones.
+- **Checkout y Ubicación Exacta:** Servicio de pagos desacoplado (`/src/services/paymentService.js`) y mapa Leaflet interactivo con pin arrastrable.
+- **Historial de Pedidos (`/mis-pedidos`):** Vista protegida con compras anteriores, estado del envío y mapa de entrega.
 
 ### Administrador (`/admin`)
 - **Dashboard con KPIs:** Ventas totales, pedidos del mes, productos activos, alertas de stock bajo y gráfico de ingresos recientes.
@@ -61,8 +62,8 @@ Variables requeridas en `.env`:
 ### 3. Configurar Base de Datos y Storage en Supabase
 
 1. Abre el **SQL Editor** en tu proyecto de Supabase.
-2. Ejecuta el contenido completo de [`supabase/schema.sql`](supabase/schema.sql).
-3. Esto creará las tablas (`profiles`, `products`, `orders`, `order_items`), triggers, la función RPC `create_order`, las políticas **RLS** y el bucket público `product-images`.
+2. Si es una base de datos nueva, ejecuta [`supabase/schema.sql`](supabase/schema.sql). Si ya tienes tablas previas, ejecuta [`supabase/migration_update.sql`](supabase/migration_update.sql) (100% idempotente, sin pérdida de datos).
+3. Esto creará/actualizará las tablas (`profiles`, `products` con `tags`, `orders`, `order_items`, `product_reviews`, `user_addresses`, `user_payment_methods`), triggers, la función RPC `create_order`, las políticas **RLS** y el bucket `product-images`.
 4. Para promover un usuario a administrador, actualiza su rol directamente desde el SQL Editor de Supabase:
 
 ```sql

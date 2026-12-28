@@ -15,6 +15,15 @@ function sanitizeProductPayload(payload) {
       .map((url) => sanitizeImageUrl(url))
       .filter(Boolean);
   }
+  if (Array.isArray(cleaned.tags)) {
+    cleaned.tags = Array.from(
+      new Set(
+        cleaned.tags
+          .map((t) => sanitizeText(String(t), 40).toLowerCase())
+          .filter(Boolean)
+      )
+    );
+  }
   return cleaned;
 }
 

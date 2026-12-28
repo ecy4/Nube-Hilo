@@ -1,9 +1,10 @@
 import { CheckCircle2, CreditCard, Lock, MapPin, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { getUserAddresses, getUserPaymentMethods } from '../services/accountService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
 import { formatPrice } from '../utils/formatters';
@@ -20,8 +21,13 @@ const CITY_COORDS = {
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user, profile } = useAuth();
-  const { items, subtotal, shippingCost, total, clearCart } = useCart();
+  const { items, subtotal, discountAmount, appliedCoupon, shippingCost, total, clearCart } = useCart();
   const paymentConfig = getPaymentConfig();
+
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [savedPayments, setSavedPayments] = useState([]);
+  const [selectedPaymentId, setSelectedPaymentId] = useState('');
 
   const [form, setForm] = useState({
     customerName: profile?.full_name || '',
@@ -42,6 +48,48 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
   const [paymentMessage, setPaymentMessage] = useState('');
+
+  function applySavedAddress(addr) {
+    setSelectedAddressId(addr.id);
+    setForm((prev) => ({
+      ...prev,
+      customerName: addr.recipient_name || prev.customerName,
+      contactPhone: addr.phone || prev.contactPhone,
+      country: addr.country || 'Colombia',
+      department: addr.department || '',
+      city: addr.city || '',
+      neighborhood: addr.neighborhood || '',
+      addressLine: addr.address_line || '',
+      addressDetails: addr.details || '',
+      latitude: Number(addr.lat) || prev.latitude,
+      longitude: Number(addr.lng) || prev.longitude,
+    }));
+  }
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    Promise.all([getUserAddresses(user.id), getUserPaymentMethods(user.id)])
+      .then(([addrList, payList]) => {
+        if (!active) return;
+        setSavedAddresses(addrList);
+        setSavedPayments(payList);
+        const defAddr = addrList.find((a) => a.is_default) || addrList[0];
+        if (defAddr) {
+          applySavedAddress(defAddr);
+        }
+        const defPay = payList.find((p) => p.is_default) || payList[0];
+        if (defPay) {
+          setSelectedPaymentId(defPay.id);
+        }
+      })
+      .catch(() => {
+        // Si las tablas aún no se migran, el usuario puede llenar el formulario manual
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -209,12 +257,62 @@ export default function CheckoutPage() {
         {/* Columna izquierda: Dirección + Mapa + Pago */}
         <div className="space-y-6 lg:col-span-7">
           <section className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
-            <div className="flex items-center gap-2 border-b border-[#E5E5E0] pb-4">
-              <MapPin className="h-5 w-5 text-[#9CAF88]" />
-              <h2 className="text-base font-semibold text-[#2D2D2D]">
-                Datos de Contacto y Ubicación
-              </h2>
+            <div className="flex items-center justify-between gap-2 border-b border-[#E5E5E0] pb-4">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-[#9CAF88]" />
+                <h2 className="text-base font-semibold text-[#2D2D2D]">
+                  Datos de Contacto y Ubicación
+                </h2>
+              </div>
+              {isAuthenticated && (
+                <Link
+                  to="/cuenta?section=direcciones"
+                  className="text-xs font-medium text-[#2D2D2D]/65 underline underline-offset-4 hover:text-[#2D2D2D]"
+                >
+                  Gestionar direcciones
+                </Link>
+              )}
             </div>
+
+            {/* Selector rápido de direcciones guardadas */}
+            {savedAddresses.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-medium text-[#2D2D2D]/70">
+                  Elegir dirección guardada en 1 clic:
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressId === addr.id;
+                    return (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => applySavedAddress(addr)}
+                        className={`rounded-2xl border p-3 text-left transition-all ${
+                          active
+                            ? 'border-[#2D2D2D] bg-[#FAF9F6]'
+                            : 'border-[#E5E5E0] bg-white hover:border-[#D4C5B9]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#2D2D2D]">
+                            {addr.label}
+                          </span>
+                          {addr.is_default && (
+                            <span className="rounded-full bg-[#9CAF88]/25 px-2 py-0.5 text-[10px] font-medium text-[#2D2D2D]">
+                              Predeterminada
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-xs text-[#2D2D2D]/70">
+                          {addr.address_line}, {addr.city}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -369,6 +467,38 @@ export default function CheckoutPage() {
               </span>
             </div>
 
+            {savedPayments.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-xs font-medium text-[#2D2D2D]/70">
+                  Tus métodos guardados:
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {savedPayments.map((pm) => {
+                    const active = selectedPaymentId === pm.id;
+                    return (
+                      <button
+                        key={pm.id}
+                        type="button"
+                        onClick={() => setSelectedPaymentId(pm.id)}
+                        className={`rounded-2xl border p-3 text-left text-xs transition-all ${
+                          active
+                            ? 'border-[#2D2D2D] bg-[#FAF9F6]'
+                            : 'border-[#E5E5E0] hover:border-[#D4C5B9]'
+                        }`}
+                      >
+                        <p className="font-semibold text-[#2D2D2D]">{pm.label}</p>
+                        <p className="mt-0.5 text-[11px] uppercase text-[#2D2D2D]/60">
+                          {pm.type === 'card'
+                            ? `${pm.brand || 'Tarjeta'} •••• ${pm.last4}`
+                            : `${pm.type.toUpperCase()} • ${pm.phone_account}`}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label
                 className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-all ${
@@ -450,6 +580,12 @@ export default function CheckoutPage() {
                 <span>Subtotal estimado</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#6A8354]">
+                  <span>Cupón ({appliedCoupon?.code})</span>
+                  <span>-{formatPrice(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-[#2D2D2D]/70">
                 <span>Envío</span>
                 <span>{shippingCost === 0 ? 'Gratis' : formatPrice(shippingCost)}</span>

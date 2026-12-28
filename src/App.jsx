@@ -5,8 +5,10 @@ import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import AccountPage from './pages/AccountPage';
 import AdminDashboard from './pages/AdminDashboard';
 import AuthPage from './pages/AuthPage';
+import CartPage from './pages/CartPage';
 import CatalogPage from './pages/CatalogPage';
 import CheckoutPage from './pages/CheckoutPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -29,7 +31,16 @@ export default function App() {
                 <Route path="/producto/:id" element={<ProductDetailPage />} />
                 <Route path="/prenda/:id" element={<ProductDetailPage />} />
                 <Route path="/auth" element={<AuthPage />} />
+                <Route path="/carrito" element={<CartPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
+                <Route
+                  path="/cuenta"
+                  element={
+                    <ProtectedRoute>
+                      <AccountPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/mis-pedidos"
                   element={
@@ -42,7 +53,7 @@ export default function App() {
                   path="/perfil"
                   element={
                     <ProtectedRoute>
-                      <OrdersPage />
+                      <AccountPage />
                     </ProtectedRoute>
                   }
                 />

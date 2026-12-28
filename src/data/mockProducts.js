@@ -8,6 +8,17 @@ export const PRODUCT_CATEGORIES = [
   'Accesorios',
 ];
 
+export const POPULAR_SEARCH_TAGS = [
+  { label: 'Camisas', tag: 'camisa' },
+  { label: 'Pantalones', tag: 'pantalon' },
+  { label: 'Zapatos', tag: 'zapatos' },
+  { label: 'Joyería', tag: 'joyeria' },
+  { label: 'Vestidos', tag: 'vestido' },
+  { label: 'Abrigos', tag: 'abrigo' },
+  { label: 'Lino', tag: 'lino' },
+  { label: 'Básicos', tag: 'basicos' },
+];
+
 export const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 
 export const HERO_EDITORIAL_IMAGE =
@@ -20,6 +31,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Camisa esencial de corte relajado en fibras ligeras de lino y algodón orgánico. Tono neutro atemporal y caída natural.',
     category: 'Camisas',
+    tags: ['camisa', 'lino', 'algodon', 'basicos', 'blanco', 'arena'],
     price: 145000,
     sizes: ['XS', 'S', 'M', 'L', 'XL'],
     stock_by_size: { XS: 4, S: 8, M: 10, L: 6, XL: 3 },
@@ -41,6 +53,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Pantalón de silueta limpia en gabardina de algodón peinado tono arena. Versátil, cómodo y con caída estructurada.',
     category: 'Pantalones',
+    tags: ['pantalon', 'chino', 'algodon', 'basicos', 'arena', 'oficina'],
     price: 189000,
     sizes: ['XS', 'S', 'M', 'L', 'XL'],
     stock_by_size: { XS: 2, S: 5, M: 7, L: 4, XL: 2 },
@@ -61,6 +74,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Prenda de cuello redondo en algodón peinado suave al tacto con terminaciones limpias y tono crema cálido.',
     category: 'Tejidos',
+    tags: ['sueter', 'tejido', 'algodon', 'crema', 'basicos', 'invierno'],
     price: 165000,
     sizes: ['XS', 'S', 'M', 'L'],
     stock_by_size: { XS: 3, S: 6, M: 5, L: 3, XL: 0 },
@@ -82,6 +96,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Abrigo estructurado de entretiempo con cinturón anudable y solapa amplia en tono arena tostada.',
     category: 'Abrigos',
+    tags: ['abrigo', 'gabardina', 'trench', 'arena', 'otono', 'capas'],
     price: 295000,
     sizes: ['S', 'M', 'L', 'XL'],
     stock_by_size: { XS: 0, S: 3, M: 4, L: 3, XL: 2 },
@@ -102,6 +117,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Diseño ligero y respirable de líneas limpias, pensado para días cálidos con caída fluida y detalles botánicos neutros.',
     category: 'Vestidos',
+    tags: ['vestido', 'algodon', 'salvia', 'verano', 'fresco'],
     price: 210000,
     sizes: ['XS', 'S', 'M', 'L'],
     stock_by_size: { XS: 2, S: 4, M: 6, L: 2, XL: 0 },
@@ -122,6 +138,7 @@ export const MOCK_PRODUCTS = [
     description:
       'Tote bag minimalista en lona gruesa tono arena natural con asas reforzadas y formato ideal para el uso diario.',
     category: 'Accesorios',
+    tags: ['bolso', 'tote', 'accesorios', 'algodon', 'lienzo', 'basicos'],
     price: 85000,
     sizes: ['M'],
     stock_by_size: { XS: 0, S: 0, M: 15, L: 0, XL: 0 },

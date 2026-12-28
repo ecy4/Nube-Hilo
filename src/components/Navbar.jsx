@@ -1,5 +1,18 @@
-import { LogOut, Menu, Package, Search, ShieldCheck, ShoppingBag, User, X } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ChevronDown,
+  CreditCard,
+  LogOut,
+  MapPin,
+  Menu,
+  Package,
+  Search,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  User,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -8,13 +21,26 @@ export default function Navbar() {
   const { isAuthenticated, isAdmin, profile, user, signOut } = useAuth();
   const { totalItems, openDrawer } = useCart();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const navLinkClass = ({ isActive }) =>
     `text-sm transition-colors ${
       isActive ? 'text-[#2D2D2D] font-medium' : 'text-[#2D2D2D]/65 hover:text-[#2D2D2D]'
     }`;
 
-  const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Mi cuenta';
+  const displayName =
+    profile?.display_name || profile?.full_name || user?.email?.split('@')[0] || 'Mi cuenta';
 
   async function handleMobileSignOut() {
     setMobileMenuOpen(false);
@@ -77,27 +103,78 @@ export default function Navbar() {
               <Search className="h-4 w-4" />
             </Link>
 
-            {/* Auth solo visible en md+ (en móvil va dentro del menú hamburguesa) */}
+            {/* Auth con menú desplegable de cuenta en md+ */}
             <div className="hidden items-center gap-2 md:flex">
               {isAuthenticated ? (
-                <>
-                  <Link
-                    to="/mis-pedidos"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#D4C5B9]"
-                  >
-                    <Package className="h-3.5 w-3.5 text-[#9CAF88]" />
-                    <span className="max-w-[140px] truncate">{displayName}</span>
-                  </Link>
+                <div ref={accountMenuRef} className="relative">
                   <button
                     type="button"
-                    onClick={signOut}
-                    title="Cerrar sesión"
-                    aria-label="Cerrar sesión"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#2D2D2D]/70 transition-colors hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
+                    onClick={() => setAccountMenuOpen((o) => !o)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D]"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <User className="h-3.5 w-3.5 text-[#9CAF88]" />
+                    <span className="max-w-[140px] truncate">{displayName}</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#2D2D2D]/55" />
                   </button>
-                </>
+
+                  {accountMenuOpen && (
+                    <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-60 overflow-hidden rounded-2xl border border-[#E5E5E0] bg-white p-2 shadow-xl">
+                      <div className="border-b border-[#E5E5E0] px-3 py-2.5">
+                        <p className="truncate text-xs font-semibold text-[#2D2D2D]">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-[11px] text-[#2D2D2D]/55">{user?.email}</p>
+                      </div>
+                      <div className="py-1 text-xs">
+                        <Link
+                          to="/cuenta"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[#2D2D2D] hover:bg-[#FAF9F6]"
+                        >
+                          <Settings className="h-3.5 w-3.5 text-[#9CAF88]" />
+                          Mi Cuenta y Perfil
+                        </Link>
+                        <Link
+                          to="/cuenta?section=direcciones"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[#2D2D2D] hover:bg-[#FAF9F6]"
+                        >
+                          <MapPin className="h-3.5 w-3.5 text-[#9CAF88]" />
+                          Mis Direcciones
+                        </Link>
+                        <Link
+                          to="/cuenta?section=pagos"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[#2D2D2D] hover:bg-[#FAF9F6]"
+                        >
+                          <CreditCard className="h-3.5 w-3.5 text-[#9CAF88]" />
+                          Métodos de Pago
+                        </Link>
+                        <Link
+                          to="/mis-pedidos"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[#2D2D2D] hover:bg-[#FAF9F6]"
+                        >
+                          <Package className="h-3.5 w-3.5 text-[#9CAF88]" />
+                          Mis Pedidos
+                        </Link>
+                      </div>
+                      <div className="border-t border-[#E5E5E0] pt-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setAccountMenuOpen(false);
+                            await signOut();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-red-600 hover:bg-red-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          Cerrar sesión
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <Link
                   to="/auth"
@@ -208,20 +285,36 @@ export default function Navbar() {
                 </NavLink>
 
                 {isAuthenticated && (
-                  <NavLink
-                    to="/mis-pedidos"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'bg-[#2D2D2D] text-[#FAF9F6]'
-                          : 'bg-white text-[#2D2D2D] border border-[#E5E5E0]'
-                      }`
-                    }
-                  >
-                    <Package className="h-4 w-4" />
-                    Mis Pedidos
-                  </NavLink>
+                  <>
+                    <NavLink
+                      to="/cuenta"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-sm font-medium transition-colors ${
+                          isActive
+                            ? 'bg-[#2D2D2D] text-[#FAF9F6]'
+                            : 'bg-white text-[#2D2D2D] border border-[#E5E5E0]'
+                        }`
+                      }
+                    >
+                      <Settings className="h-4 w-4" />
+                      Mi Cuenta
+                    </NavLink>
+                    <NavLink
+                      to="/mis-pedidos"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex min-h-[44px] items-center gap-2 rounded-2xl px-4 text-sm font-medium transition-colors ${
+                          isActive
+                            ? 'bg-[#2D2D2D] text-[#FAF9F6]'
+                            : 'bg-white text-[#2D2D2D] border border-[#E5E5E0]'
+                        }`
+                      }
+                    >
+                      <Package className="h-4 w-4" />
+                      Mis Pedidos
+                    </NavLink>
+                  </>
                 )}
 
                 {isAdmin && (

@@ -1,5 +1,5 @@
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Bookmark, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/formatters';
 
@@ -11,7 +11,10 @@ export default function CartDrawer() {
     closeDrawer,
     updateQuantity,
     removeFromCart,
+    saveForLater,
     subtotal,
+    discountAmount,
+    appliedCoupon,
     shippingCost,
     total,
     missingForFreeShipping,
@@ -20,11 +23,14 @@ export default function CartDrawer() {
 
   if (!isDrawerOpen) return null;
 
-  const progress = Math.min((subtotal / freeShippingThreshold) * 100, 100);
+  const progress = Math.min(
+    ((subtotal - discountAmount) / freeShippingThreshold) * 100,
+    100
+  );
 
-  function handleCheckout() {
+  function goTo(path) {
     closeDrawer();
-    navigate('/checkout');
+    navigate(path);
   }
 
   return (
@@ -45,6 +51,7 @@ export default function CartDrawer() {
           <button
             type="button"
             onClick={closeDrawer}
+            aria-label="Cerrar bolsa"
             className="rounded-full p-1.5 text-[#2D2D2D]/60 transition-colors hover:bg-[#FAF9F6] hover:text-[#2D2D2D]"
           >
             <X className="h-5 w-5" />
@@ -61,13 +68,13 @@ export default function CartDrawer() {
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E5E0]">
             <div
               className="h-full rounded-full bg-[#9CAF88] transition-all duration-300"
-              style={{ width: `${progress}%` }}
+              style={{ width: `${Math.max(0, progress)}%` }}
             />
           </div>
         </div>
 
         {/* Lista de prendas */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E5E5E0]/50">
@@ -77,25 +84,45 @@ export default function CartDrawer() {
               <p className="mt-1 max-w-[220px] text-xs text-[#2D2D2D]/60">
                 Explora nuestra colección minimalista y elige tus prendas favoritas.
               </p>
+              <button
+                type="button"
+                onClick={() => goTo('/carrito')}
+                className="mt-5 rounded-full border border-[#E5E5E0] bg-white px-4 py-2 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
+              >
+                Ir al carrito
+              </button>
             </div>
           ) : (
-            <ul className="space-y-4">
+            <ul className="space-y-3.5">
               {items.map((item) => (
                 <li
                   key={item.key}
-                  className="flex gap-4 rounded-2xl border border-[#E5E5E0] bg-white p-3.5"
+                  className="flex gap-3.5 rounded-2xl border border-[#E5E5E0] bg-white p-3.5"
                 >
-                  <img
-                    src={item.image || 'https://via.placeholder.com/120x150?text=Prenda'}
-                    alt={item.name}
-                    className="h-24 w-20 rounded-xl object-cover bg-[#FAF9F6]"
-                  />
-                  <div className="flex flex-1 flex-col justify-between">
+                  <Link
+                    to={`/producto/${item.productId}`}
+                    onClick={closeDrawer}
+                    className="shrink-0"
+                  >
+                    <img
+                      src={
+                        item.image ||
+                        'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=160&q=70'
+                      }
+                      alt={item.name}
+                      className="h-24 w-20 rounded-xl object-cover bg-[#FAF9F6]"
+                    />
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-medium text-[#2D2D2D] line-clamp-1">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/producto/${item.productId}`}
+                          onClick={closeDrawer}
+                          className="block truncate text-sm font-medium text-[#2D2D2D] hover:underline"
+                        >
                           {item.name}
-                        </h3>
+                        </Link>
                         <p className="mt-0.5 text-xs text-[#2D2D2D]/60">
                           Talla: <span className="font-medium text-[#2D2D2D]">{item.size}</span>
                           {item.color ? ` • ${item.color}` : ''}
@@ -111,7 +138,7 @@ export default function CartDrawer() {
                       </button>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between">
+                    <div className="mt-2.5 flex items-center justify-between">
                       <div className="inline-flex items-center rounded-full border border-[#E5E5E0] bg-[#FAF9F6]">
                         <button
                           type="button"
@@ -135,6 +162,15 @@ export default function CartDrawer() {
                         {formatPrice(item.price * item.quantity)}
                       </span>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => saveForLater(item.key)}
+                      className="mt-2 inline-flex w-fit items-center gap-1 text-[11px] font-medium text-[#2D2D2D]/55 hover:text-[#2D2D2D]"
+                    >
+                      <Bookmark className="h-3 w-3" />
+                      Guardar para después
+                    </button>
                   </div>
                 </li>
               ))}
@@ -150,6 +186,12 @@ export default function CartDrawer() {
                 <span>Subtotal</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#6A8354]">
+                  <span>Descuento ({appliedCoupon?.code})</span>
+                  <span>-{formatPrice(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-[#2D2D2D]/70">
                 <span>Envío</span>
                 <span>{shippingCost === 0 ? 'Gratis' : formatPrice(shippingCost)}</span>
@@ -160,14 +202,23 @@ export default function CartDrawer() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleCheckout}
-              className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
-            >
-              Continuar al pago
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => goTo('/checkout')}
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
+              >
+                Continuar compra
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo('/carrito')}
+                className="flex min-h-[42px] w-full items-center justify-center rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-6 py-2.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D]"
+              >
+                Ver carrito completo y cupones
+              </button>
+            </div>
           </div>
         )}
       </aside>
