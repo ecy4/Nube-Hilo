@@ -549,8 +549,8 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.products, public.product_reviews, public.store_settings, public.coupons TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings, public.coupons TO authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
-GRANT SELECT, UPDATE ON public.orders TO authenticated;
-GRANT SELECT ON public.order_items TO authenticated;
+GRANT SELECT, UPDATE, DELETE ON public.orders TO authenticated;
+GRANT SELECT, DELETE ON public.order_items TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_addresses TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_payment_methods TO authenticated;
@@ -628,6 +628,46 @@ CREATE POLICY "Admins can update order status"
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
+DROP POLICY IF EXISTS "Admins can delete orders" ON public.orders;
+CREATE POLICY "Admins can delete orders"
+  ON public.orders FOR DELETE
+  TO authenticated
+  USING (private.is_admin());
+
+-- RPC segura: el cliente solo puede pasar sus propios pedidos de 'pending' a 'cancelled'
+CREATE OR REPLACE FUNCTION public.cancel_my_order(p_order_id uuid)
+RETURNS public.orders
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_order public.orders;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Debes iniciar sesión para cancelar un pedido.';
+  END IF;
+
+  UPDATE public.orders
+  SET status = 'cancelled',
+      updated_at = now()
+  WHERE id = p_order_id
+    AND user_id = v_uid
+    AND status = 'pending'
+  RETURNING * INTO v_order;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Solo puedes cancelar tus propios pedidos que aún estén en estado Pendiente.';
+  END IF;
+
+  RETURN v_order;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cancel_my_order(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_my_order(uuid) TO authenticated;
+
 -- ORDER_ITEMS
 DROP POLICY IF EXISTS "Customers view own order items and admins view all" ON public.order_items;
 CREATE POLICY "Customers view own order items and admins view all"
@@ -640,6 +680,12 @@ CREATE POLICY "Customers view own order items and admins view all"
         AND (o.user_id = (SELECT auth.uid()) OR private.is_admin())
     )
   );
+
+DROP POLICY IF EXISTS "Admins can delete order items" ON public.order_items;
+CREATE POLICY "Admins can delete order items"
+  ON public.order_items FOR DELETE
+  TO authenticated
+  USING (private.is_admin());
 
 -- PRODUCT_REVIEWS
 DROP POLICY IF EXISTS "Anyone can view product reviews" ON public.product_reviews;

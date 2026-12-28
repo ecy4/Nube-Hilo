@@ -204,6 +204,10 @@ export default function AdminDashboard() {
     setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
   }
 
+  function handleOrderDeleted(deletedOrderId) {
+    setOrders((prev) => prev.filter((o) => o.id !== deletedOrderId));
+  }
+
   function handleTogglePaymentMethod(id) {
     setDraftMethods((prev) =>
       prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m))
@@ -517,7 +521,11 @@ export default function AdminDashboard() {
 
           {/* TAB: PEDIDOS (con filtros, búsqueda y drawer de preparación) */}
           {tab === 'orders' && (
-            <OrdersAdminPanel orders={orders} onOrderUpdated={handleOrderUpdated} />
+            <OrdersAdminPanel
+              orders={orders}
+              onOrderUpdated={handleOrderUpdated}
+              onOrderDeleted={handleOrderDeleted}
+            />
           )}
 
           {/* TAB: CUPONES */}

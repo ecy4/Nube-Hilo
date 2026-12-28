@@ -6,13 +6,14 @@ import {
   MapPin,
   Package,
   Truck,
+  XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { getMyOrders } from '../services/orderService';
+import { cancelMyOrder, getMyOrders } from '../services/orderService';
 import {
   formatDate,
   formatPrice,
@@ -63,6 +64,30 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(Boolean(user?.id));
   const [error, setError] = useState('');
   const [expandedMapId, setExpandedMapId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+
+  async function handleCancelOrder(order) {
+    if (!window.confirm('¿Seguro que deseas cancelar este pedido?')) return;
+    setError('');
+    setCancellingId(order.id);
+    try {
+      const updated = await cancelMyOrder(order.id);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id ? { ...o, ...(updated || {}), status: 'cancelled' } : o
+        )
+      );
+    } catch (err) {
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          'No pudimos cancelar el pedido. Solo se pueden cancelar pedidos en estado Pendiente.'
+        )
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -341,23 +366,37 @@ export default function OrdersPage() {
                       </div>
                     </div>
 
-                    {coords && (
-                      <button
-                        type="button"
-                        onClick={() => setExpandedMapId(showMap ? null : order.id)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
-                      >
-                        {showMap ? (
-                          <>
-                            Ocultar mapa <ChevronUp className="h-3.5 w-3.5" />
-                          </>
-                        ) : (
-                          <>
-                            Ver ubicación en mapa <ChevronDown className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {statusMeta.key === 'pending' && (
+                        <button
+                          type="button"
+                          disabled={cancellingId === order.id}
+                          onClick={() => handleCancelOrder(order)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white px-3.5 py-1.5 text-xs font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          {cancellingId === order.id ? 'Cancelando...' : 'Cancelar pedido'}
+                        </button>
+                      )}
+
+                      {coords && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedMapId(showMap ? null : order.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
+                        >
+                          {showMap ? (
+                            <>
+                              Ocultar mapa <ChevronUp className="h-3.5 w-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              Ver ubicación en mapa <ChevronDown className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {showMap && coords && (

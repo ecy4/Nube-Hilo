@@ -8,12 +8,13 @@ import {
   MessageCircle,
   Package,
   Search,
+  Trash2,
   Truck,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import LocationMap from '../LocationMap';
-import { updateOrderStatus } from '../../services/orderService';
+import { deleteOrder, updateOrderStatus } from '../../services/orderService';
 import {
   formatDate,
   formatPrice,
@@ -91,7 +92,7 @@ function getOrderCoordinates(order) {
   return { lat, lng };
 }
 
-export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
+export default function OrdersAdminPanel({ orders, onOrderUpdated, onOrderDeleted }) {
   const [viewMode, setViewMode] = useState('active'); // 'active' | 'history'
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeSortOrder, setActiveSortOrder] = useState('oldest'); // 'oldest' | 'newest'
@@ -104,6 +105,7 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
   const [draftTracking, setDraftTracking] = useState('');
   const [draftNotes, setDraftNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   // Contadores reales por vista y por estado
@@ -256,6 +258,39 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
 
   function togglePackedItem(itemId) {
     setPackedItemIds((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
+  }
+
+  async function handleDeleteOrder(order) {
+    if (
+      !window.confirm(
+        `Esta acción eliminará permanentemente el pedido ${order.order_number} y sus ítems. ¿Deseas continuar?`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(order.id);
+    setFeedback({ type: '', text: '' });
+    try {
+      await deleteOrder(order.id);
+      if (onOrderDeleted) {
+        onOrderDeleted(order.id);
+      }
+      if (selectedOrder?.id === order.id) {
+        setSelectedOrder(null);
+      }
+      setFeedback({
+        type: 'success',
+        text: `Pedido ${order.order_number} eliminado permanentemente.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: getFriendlyErrorMessage(err, 'No pudimos eliminar el pedido.'),
+      });
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   function openCustomerWhatsApp(order) {
@@ -476,14 +511,26 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                       </select>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openPreparationDrawer(order)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#2D2D2D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
-                      >
-                        <ClipboardList className="h-3.5 w-3.5" />
-                        Preparar
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openPreparationDrawer(order)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#2D2D2D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          Preparar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === order.id}
+                          onClick={() => handleDeleteOrder(order)}
+                          title="Eliminar pedido"
+                          aria-label={`Eliminar pedido ${order.order_number}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-200 bg-white text-red-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -744,6 +791,16 @@ export default function OrdersAdminPanel({ orders, onOrderUpdated }) {
                   className="min-h-[44px] w-full rounded-full bg-[#2D2D2D] px-6 py-2.5 text-xs font-medium text-[#FAF9F6] hover:bg-[#2D2D2D]/90 disabled:opacity-50"
                 >
                   {saving ? 'Guardando...' : 'Guardar actualización del pedido'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={deletingId === selectedOrder.id}
+                  onClick={() => handleDeleteOrder(selectedOrder)}
+                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-white px-5 py-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deletingId === selectedOrder.id ? 'Eliminando...' : 'Eliminar pedido'}
                 </button>
               </form>
             </div>

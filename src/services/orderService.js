@@ -101,3 +101,34 @@ export async function updateOrderStatus(orderId, payload) {
   if (error) throw error;
   return data;
 }
+
+export async function cancelMyOrder(orderId) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase no está configurado.');
+  }
+
+  const { data, error } = await supabase.rpc('cancel_my_order', {
+    p_order_id: orderId,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteOrder(orderId) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase no está configurado.');
+  }
+
+  const { error: itemsError } = await supabase
+    .from('order_items')
+    .delete()
+    .eq('order_id', orderId);
+  if (itemsError) throw itemsError;
+
+  const { error: orderError } = await supabase
+    .from('orders')
+    .delete()
+    .eq('id', orderId);
+  if (orderError) throw orderError;
+}
