@@ -220,13 +220,13 @@ export default function ProductDetailPage() {
 
       {/* Layout principal: apilado en móvil, 2 columnas en desktop */}
       <div className="mt-6 flex flex-col gap-8 sm:mt-8 lg:grid lg:grid-cols-2 lg:gap-12">
-        {/* Columna izquierda: Galería 3:4 */}
+        {/* Columna izquierda: Galería editorial 4:5 */}
         <div>
-          <div className="group relative aspect-[3/4] overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-[#F5F3EE]">
+          <div className="group relative aspect-[4/5] w-full overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-[#F5F3EE]">
             <img
               src={images[imageIndex]}
               alt={product.name}
-              className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+              className="block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
             />
 
             {images.length > 1 && (
@@ -271,7 +271,7 @@ export default function ProductDetailPage() {
                   <img
                     src={imgUrl}
                     alt={`${product.name} vista ${idx + 1}`}
-                    className="h-full w-full object-cover object-center"
+                    className="block h-full w-full object-cover object-top"
                   />
                 </button>
               ))}
