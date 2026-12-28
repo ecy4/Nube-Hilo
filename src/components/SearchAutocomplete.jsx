@@ -121,16 +121,14 @@ export default function SearchAutocomplete({
     navigate(`/producto/${product.id}`);
   }
 
-  const showDropdown =
-    isOpen &&
-    (query.trim().length > 0 || recentSearches.length > 0);
+  const showDropdown = isOpen;
 
   return (
     <div ref={containerRef} className="relative w-full">
       <form onSubmit={handleSubmit} className="relative">
         <Search
-          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[#2D2D2D]/45 ${
-            compact ? 'left-3.5 h-3.5 w-3.5' : 'left-4 h-4 w-4'
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[#2D2D2D]/40 ${
+            compact ? 'left-3.5 h-3.5 w-3.5' : 'left-3.5 h-4 w-4'
           }`}
         />
         <input
@@ -143,10 +141,10 @@ export default function SearchAutocomplete({
             setIsOpen(true);
           }}
           placeholder={placeholder}
-          className={`w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#2D2D2D] focus:bg-white focus:outline-none ${
+          className={`w-full rounded-full border border-[#E5E5E0] bg-white/80 text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#D4C5B9] focus:bg-white focus:outline-none ${
             compact
               ? 'h-9 pl-9 pr-8 text-xs'
-              : 'min-h-[44px] py-2.5 pl-11 pr-10 text-sm'
+              : 'min-h-[40px] py-2 pl-10 pr-9 text-xs sm:text-sm'
           }`}
         />
         {query && (
@@ -167,42 +165,65 @@ export default function SearchAutocomplete({
 
       {showDropdown && (
         <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-[#E5E5E0] bg-white shadow-xl">
-          {/* Sin texto: búsquedas recientes */}
-          {!query.trim() && recentSearches.length > 0 && (
-            <div className="p-3.5">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#2D2D2D]/50">
-                <span>Búsquedas recientes</span>
-                <button
-                  type="button"
-                  onClick={() => setRecentSearches(clearRecentSearches())}
-                  className="inline-flex items-center gap-1 normal-case tracking-normal text-[#2D2D2D]/60 hover:text-red-600"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Borrar todo
-                </button>
+          {/* Sin texto: búsquedas recientes + etiquetas populares */}
+          {!query.trim() && (
+            <div className="divide-y divide-[#E5E5E0]/70">
+              {recentSearches.length > 0 && (
+                <div className="p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[#2D2D2D]/50">
+                    <span>Búsquedas recientes</span>
+                    <button
+                      type="button"
+                      onClick={() => setRecentSearches(clearRecentSearches())}
+                      className="inline-flex items-center gap-1 normal-case tracking-normal text-[#2D2D2D]/60 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Borrar
+                    </button>
+                  </div>
+                  <ul className="space-y-0.5">
+                    {recentSearches.map((term) => (
+                      <li key={term} className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectRecent(term)}
+                          className="flex flex-1 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[#2D2D2D] hover:bg-[#FAF9F6]"
+                        >
+                          <Clock className="h-3.5 w-3.5 text-[#2D2D2D]/40" />
+                          <span className="truncate">{term}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRecentSearches(removeRecentSearch(term))}
+                          aria-label={`Eliminar ${term}`}
+                          className="rounded-full p-1 text-[#2D2D2D]/35 hover:text-[#2D2D2D]"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="p-3.5">
+                <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-[#2D2D2D]/50">
+                  Etiquetas populares
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {POPULAR_SEARCH_TAGS.map(({ label, tag }) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => handlePickTag(tag)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-2.5 py-1 text-[11px] text-[#2D2D2D]/80 transition-colors hover:border-[#D4C5B9] hover:text-[#2D2D2D]"
+                    >
+                      <Tag className="h-3 w-3 text-[#9CAF88]" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <ul className="space-y-1">
-                {recentSearches.map((term) => (
-                  <li key={term} className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectRecent(term)}
-                      className="flex flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs text-[#2D2D2D] hover:bg-[#FAF9F6]"
-                    >
-                      <Clock className="h-3.5 w-3.5 text-[#2D2D2D]/40" />
-                      <span className="truncate">{term}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRecentSearches(removeRecentSearch(term))}
-                      aria-label={`Eliminar ${term}`}
-                      className="rounded-full p-1 text-[#2D2D2D]/35 hover:text-[#2D2D2D]"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 

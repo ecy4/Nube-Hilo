@@ -67,7 +67,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
 - [x] Vista de Detalle de Prenda (`/producto/:id`), Guía de Tallas, Prendas Relacionadas y Reseñas (`public.product_reviews` con RLS)
 - [x] Optimización Desktop (`max-w-[1440px]`, grid 4 columnas en `xl`, Hero 6/6) y Mobile-first (menú hamburguesa en drawer, categorías con scroll horizontal suave, botones táctiles `>= 44px`, tablas `overflow-x-auto` y `overflow-x-hidden` global)
-- [x] Buscador inteligente con `tags` (índice GIN), autocompletado, chips populares e historial en `localStorage`
+- [x] Buscador inteligente con `tags` (índice GIN), autocompletado, historial y etiquetas populares en desplegable al hacer foco; barra minimalista estilo COS/Zara sobre `#FAF9F6` con pestañas de categorías y popover/drawer de filtros (precio, talla, color, etiquetas) sincronizado con URL (`q`, `category`, `tag`, `size`, `color`, `max`, `sort`)
 - [x] Carrito completo (`/carrito` + Drawer) con *Guardar para después*, cupones y recomendaciones
 - [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
 - [x] Configuración global de pagos (`public.store_settings` con RLS admin), pestaña *Configuración / Pagos* en `/admin`, guía de tallas dinámica CO y acciones de producto (*Comprar ahora*, favoritos, compartir WhatsApp/enlace y slugs amigables)
