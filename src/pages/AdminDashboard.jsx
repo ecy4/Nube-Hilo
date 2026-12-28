@@ -8,7 +8,6 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  MapPin,
   MessageSquare,
   Package,
   Palette,
@@ -19,23 +18,21 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import LocationMap from '../components/LocationMap';
 import CouponsAdminPanel from '../components/admin/CouponsAdminPanel';
+import OrdersAdminPanel from '../components/admin/OrdersAdminPanel';
 import ProductFormModal from '../components/admin/ProductFormModal';
 import ReviewsAdminPanel from '../components/admin/ReviewsAdminPanel';
 import StorefrontCmsPanel from '../components/admin/StorefrontCmsPanel';
 import { useStoreSettings } from '../context/StoreSettingsContext';
-import { getAllOrders, updateOrderStatus } from '../services/orderService';
+import { getAllOrders } from '../services/orderService';
 import {
   createProduct,
   deleteProduct,
   getProducts,
   updateProduct,
 } from '../services/productService';
-import { formatDate, formatPrice, ORDER_STATUS_STYLES } from '../utils/formatters';
+import { formatPrice, normalizeOrderStatus } from '../utils/formatters';
 import { getFriendlyErrorMessage, sanitizeImageUrl } from '../utils/security';
-
-const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 'Cancelado'];
 
 export default function AdminDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -90,7 +87,6 @@ export default function AdminDashboard() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
-  const [selectedOrderForMap, setSelectedOrderForMap] = useState(null);
 
   async function refreshDashboardData() {
     setActionError('');
@@ -134,7 +130,7 @@ export default function AdminDashboard() {
 
   // KPIs
   const kpis = useMemo(() => {
-    const validOrders = orders.filter((o) => o.status !== 'Cancelado');
+    const validOrders = orders.filter((o) => normalizeOrderStatus(o.status) !== 'cancelled');
     const totalSales = validOrders.reduce((acc, o) => acc + Number(o.total || 0), 0);
 
     const now = new Date(nowTimestamp);
@@ -158,7 +154,11 @@ export default function AdminDashboard() {
       const key = d.toISOString().slice(0, 10);
       const label = d.toLocaleDateString('es-CO', { weekday: 'short' });
       const total = orders
-        .filter((o) => o.status !== 'Cancelado' && o.created_at?.slice(0, 10) === key)
+        .filter(
+          (o) =>
+            normalizeOrderStatus(o.status) !== 'cancelled' &&
+            o.created_at?.slice(0, 10) === key
+        )
         .reduce((acc, o) => acc + Number(o.total || 0), 0);
       days.push({ key, label, total });
     }
@@ -196,14 +196,8 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handleOrderStatusChange(orderId, newStatus) {
-    setActionError('');
-    try {
-      const updated = await updateOrderStatus(orderId, newStatus);
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-    } catch (err) {
-      setActionError(getFriendlyErrorMessage(err, 'No se pudo actualizar el estado del pedido.'));
-    }
+  function handleOrderUpdated(updatedOrder) {
+    setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
   }
 
   function handleTogglePaymentMethod(id) {
@@ -516,115 +510,9 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB: PEDIDOS */}
+          {/* TAB: PEDIDOS (con filtros, búsqueda y drawer de preparación) */}
           {tab === 'orders' && (
-            <div className="mt-8 space-y-6">
-              <div className="overflow-x-auto rounded-3xl border border-[#E5E5E0] bg-white">
-                <table className="w-full min-w-[680px] text-left text-sm">
-                  <thead className="border-b border-[#E5E5E0] bg-[#FAF9F6] text-xs uppercase text-[#2D2D2D]/60">
-                    <tr>
-                      <th className="px-5 py-3.5">Pedido</th>
-                      <th className="px-5 py-3.5">Cliente</th>
-                      <th className="px-5 py-3.5">Dirección</th>
-                      <th className="px-5 py-3.5">Total</th>
-                      <th className="px-5 py-3.5">Estado</th>
-                      <th className="px-5 py-3.5 text-right">Mapa</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E5E0]">
-                    {orders.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-12 text-center text-xs text-[#2D2D2D]/60">
-                          No hay pedidos registrados todavía.
-                        </td>
-                      </tr>
-                    ) : (
-                      orders.map((order) => (
-                        <tr key={order.id} className="hover:bg-[#FAF9F6]/50">
-                          <td className="px-5 py-4">
-                            <p className="font-semibold text-[#2D2D2D]">{order.order_number}</p>
-                            <p className="text-[11px] text-[#2D2D2D]/55">
-                              {formatDate(order.created_at)}
-                            </p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <p className="font-medium text-[#2D2D2D]">{order.customer_name}</p>
-                            <p className="text-xs text-[#2D2D2D]/60">{order.contact_phone}</p>
-                          </td>
-                          <td className="px-5 py-4 text-xs text-[#2D2D2D]/80">
-                            <p>{order.address_line}</p>
-                            <p className="text-[#2D2D2D]/55">
-                              {order.neighborhood}, {order.city}
-                            </p>
-                          </td>
-                          <td className="px-5 py-4 font-semibold text-[#2D2D2D]">
-                            {formatPrice(order.total)}
-                          </td>
-                          <td className="px-5 py-4">
-                            <select
-                              value={order.status}
-                              onChange={(e) => handleOrderStatusChange(order.id, e.target.value)}
-                              className={`rounded-full border px-3 py-1 text-xs font-medium focus:outline-none ${
-                                ORDER_STATUS_STYLES[order.status] || ORDER_STATUS_STYLES.Pendiente
-                              }`}
-                            >
-                              {ORDER_STATUSES.map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-5 py-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSelectedOrderForMap(
-                                  selectedOrderForMap?.id === order.id ? null : order
-                                )
-                              }
-                              className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E0] px-3 py-1 text-xs font-medium text-[#2D2D2D] hover:border-[#2D2D2D]"
-                            >
-                              <MapPin className="h-3.5 w-3.5 text-[#9CAF88]" />
-                              Ver pin
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {selectedOrderForMap && (
-                <div className="rounded-3xl border border-[#E5E5E0] bg-white p-6">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-semibold text-[#2D2D2D]">
-                        Ubicación del pedido {selectedOrderForMap.order_number}
-                      </h3>
-                      <p className="text-xs text-[#2D2D2D]/65">
-                        {selectedOrderForMap.address_line} ({selectedOrderForMap.address_details || 'Sin detalles adicionales'})
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedOrderForMap(null)}
-                      className="text-xs text-[#2D2D2D]/60 hover:text-[#2D2D2D]"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <LocationMap
-                    latitude={selectedOrderForMap.latitude}
-                    longitude={selectedOrderForMap.longitude}
-                    draggable={false}
-                    heightClass="h-72"
-                    popupText={`${selectedOrderForMap.customer_name} — ${selectedOrderForMap.address_line}`}
-                  />
-                </div>
-              )}
-            </div>
+            <OrdersAdminPanel orders={orders} onOrderUpdated={handleOrderUpdated} />
           )}
 
           {/* TAB: CUPONES */}

@@ -1,16 +1,32 @@
-import { AlertCircle, ChevronDown, ChevronUp, MapPin, Package } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Package,
+  Truck,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getMyOrders } from '../services/orderService';
 import {
   formatDate,
   formatPrice,
-  ORDER_STATUS_STYLES,
+  getOrderStatusMeta,
   PAYMENT_STATUS_LABELS,
 } from '../utils/formatters';
 import { getFriendlyErrorMessage, sanitizeImageUrl } from '../utils/security';
+
+const PROGRESS_STEPS = [
+  { key: 'pending', label: 'Pendiente' },
+  { key: 'preparing', label: 'En preparación' },
+  { key: 'shipped', label: 'En camino' },
+  { key: 'delivered', label: 'Entregado' },
+];
 
 export default function OrdersPage() {
   const { user, profile } = useAuth();
@@ -39,8 +55,34 @@ export default function OrdersPage() {
         if (active) setLoading(false);
       });
 
+    // Suscripción en tiempo real a cambios de estado del pedido
+    let channel = null;
+    if (isSupabaseConfigured && supabase) {
+      channel = supabase
+        .channel(`orders-user-${user.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'orders',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            if (!active || !payload.new) return;
+            setOrders((prev) =>
+              prev.map((o) => (o.id === payload.new.id ? { ...o, ...payload.new } : o))
+            );
+          }
+        )
+        .subscribe();
+    }
+
     return () => {
       active = false;
+      if (channel && supabase) {
+        supabase.removeChannel(channel);
+      }
     };
   }, [user?.id]);
 
@@ -52,8 +94,8 @@ export default function OrdersPage() {
             Historial de Pedidos
           </h1>
           <p className="mt-1 text-sm text-[#2D2D2D]/65">
-            Hola, {profile?.full_name || user?.email}. Aquí puedes consultar el estado de tus
-            compras.
+            Hola, {profile?.full_name || user?.email}. Aquí puedes hacer seguimiento en tiempo real
+            a tus compras.
           </p>
         </div>
         <Link
@@ -74,7 +116,10 @@ export default function OrdersPage() {
       {loading ? (
         <div className="mt-8 space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="h-44 animate-pulse rounded-3xl border border-[#E5E5E0] bg-white" />
+            <div
+              key={i}
+              className="h-44 animate-pulse rounded-3xl border border-[#E5E5E0] bg-white"
+            />
           ))}
         </div>
       ) : orders.length === 0 ? (
@@ -96,6 +141,7 @@ export default function OrdersPage() {
       ) : (
         <div className="mt-8 space-y-6">
           {orders.map((order) => {
+            const statusMeta = getOrderStatusMeta(order.status);
             const paymentInfo =
               PAYMENT_STATUS_LABELS[order.payment_status] || PAYMENT_STATUS_LABELS.pending;
             const showMap = expandedMapId === order.id;
@@ -106,12 +152,14 @@ export default function OrdersPage() {
                 className="overflow-hidden rounded-3xl border border-[#E5E5E0] bg-white"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E5E0] bg-[#FAF9F6]/60 px-6 py-4">
-                  <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-5">
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-[#2D2D2D]/50">
                         Pedido
                       </p>
-                      <p className="text-sm font-semibold text-[#2D2D2D]">{order.order_number}</p>
+                      <p className="font-mono text-sm font-semibold text-[#2D2D2D]">
+                        {order.order_number}
+                      </p>
                     </div>
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-[#2D2D2D]/50">
@@ -136,13 +184,83 @@ export default function OrdersPage() {
                       {paymentInfo.label}
                     </span>
                     <span
-                      className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                        ORDER_STATUS_STYLES[order.status] || ORDER_STATUS_STYLES.Pendiente
-                      }`}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium ${statusMeta.className}`}
                     >
-                      {order.status}
+                      {statusMeta.label}
                     </span>
                   </div>
+                </div>
+
+                {/* Barra de progreso visual del envío */}
+                <div className="border-b border-[#E5E5E0]/70 px-6 py-5">
+                  {statusMeta.key === 'cancelled' ? (
+                    <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                      Este pedido fue <strong>cancelado</strong>. Si tienes dudas, contáctanos por
+                      WhatsApp indicando tu número de pedido.
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {PROGRESS_STEPS.map((step, idx) => {
+                          const completed = idx <= statusMeta.stepIndex;
+                          const isCurrent = idx === statusMeta.stepIndex;
+                          return (
+                            <div key={step.key} className="flex flex-col items-center text-center">
+                              <div className="flex w-full items-center">
+                                <div
+                                  className={`h-0.5 flex-1 ${
+                                    idx === 0
+                                      ? 'bg-transparent'
+                                      : idx <= statusMeta.stepIndex
+                                      ? 'bg-[#9CAF88]'
+                                      : 'bg-[#E5E5E0]'
+                                  }`}
+                                />
+                                <span
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold transition-colors ${
+                                    completed
+                                      ? 'border-[#2D2D2D] bg-[#2D2D2D] text-[#FAF9F6]'
+                                      : 'border-[#E5E5E0] bg-[#FAF9F6] text-[#2D2D2D]/40'
+                                  }`}
+                                >
+                                  {completed ? <Check className="h-3 w-3" /> : idx + 1}
+                                </span>
+                                <div
+                                  className={`h-0.5 flex-1 ${
+                                    idx === PROGRESS_STEPS.length - 1
+                                      ? 'bg-transparent'
+                                      : idx < statusMeta.stepIndex
+                                      ? 'bg-[#9CAF88]'
+                                      : 'bg-[#E5E5E0]'
+                                  }`}
+                                />
+                              </div>
+                              <span
+                                className={`mt-2 text-[11px] leading-tight ${
+                                  isCurrent
+                                    ? 'font-semibold text-[#2D2D2D]'
+                                    : completed
+                                    ? 'text-[#2D2D2D]/75'
+                                    : 'text-[#2D2D2D]/40'
+                                }`}
+                              >
+                                {step.label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {order.tracking_number && (
+                        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-1.5 text-xs text-[#2D2D2D]">
+                          <Truck className="h-3.5 w-3.5 text-[#9CAF88]" />
+                          <span>
+                            Guía de envío: <strong>{order.tracking_number}</strong>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-6">

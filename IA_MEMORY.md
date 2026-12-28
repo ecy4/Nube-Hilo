@@ -79,6 +79,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Centro de Cuenta (`/cuenta`) con perfil, múltiples direcciones en mapa (`user_addresses`), métodos de pago seguros (`user_payment_methods`), favoritos y seguridad/preferencias
 - [x] Eliminación total de mocks, datos demo y pagos simulados; persistencia 100% real en Supabase (`user_favorites`, `coupons`, `store_settings`, `products`, `product_reviews`, `orders`)
 - [x] Panel Admin (`/admin`) completo en 7 pestañas (`Resumen`, `Prendas`, `Pedidos`, `Cupones`, `Apariencia` CMS, `Reseñas` moderación, `Pagos y Envíos`) 100% persistido en Supabase (`coupons`, `product_reviews`, `store_settings` y `store-assets`)
+- [x] Módulo de Gestión y Preparación de Pedidos (`OrdersAdminPanel.jsx`): 5 estados estandarizados (`pending`, `preparing`, `shipped`, `delivered`, `cancelled`), filtros con contadores reales, buscador, Drawer de preparación (checklist de empaque, WhatsApp directo, mapa Leaflet, número de guía `tracking_number` y nota interna `admin_notes`) y sincronización en vivo con barra de progreso en `/mis-pedidos`
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**

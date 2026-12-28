@@ -17,12 +17,70 @@ export function formatDate(dateString) {
   }).format(new Date(dateString));
 }
 
+export const ORDER_STATUS_LIST = [
+  'pending',
+  'preparing',
+  'shipped',
+  'delivered',
+  'cancelled',
+];
+
+export const ORDER_STATUS_META = {
+  pending: {
+    label: 'Pendiente',
+    className: 'bg-[#D4C5B9]/30 text-[#2D2D2D] border-[#D4C5B9]',
+    stepIndex: 0,
+  },
+  preparing: {
+    label: 'En preparación',
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+    stepIndex: 1,
+  },
+  shipped: {
+    label: 'En camino',
+    className: 'bg-sky-50 text-sky-800 border-sky-200',
+    stepIndex: 2,
+  },
+  delivered: {
+    label: 'Entregado',
+    className: 'bg-[#9CAF88]/25 text-[#2D2D2D] border-[#9CAF88]',
+    stepIndex: 3,
+  },
+  cancelled: {
+    label: 'Cancelado',
+    className: 'bg-red-50 text-red-700 border-red-200',
+    stepIndex: -1,
+  },
+};
+
+export function normalizeOrderStatus(rawStatus) {
+  const map = {
+    pending: 'pending',
+    Pendiente: 'pending',
+    preparing: 'preparing',
+    'En preparación': 'preparing',
+    shipped: 'shipped',
+    Enviado: 'shipped',
+    'En camino': 'shipped',
+    delivered: 'delivered',
+    Entregado: 'delivered',
+    cancelled: 'cancelled',
+    Cancelado: 'cancelled',
+  };
+  return map[rawStatus] || 'pending';
+}
+
+export function getOrderStatusMeta(rawStatus) {
+  const key = normalizeOrderStatus(rawStatus);
+  return { key, ...(ORDER_STATUS_META[key] || ORDER_STATUS_META.pending) };
+}
+
 export const ORDER_STATUS_STYLES = {
-  Pendiente: 'bg-[#D4C5B9]/30 text-[#2D2D2D] border-[#D4C5B9]',
-  'En preparación': 'bg-amber-50 text-amber-800 border-amber-200',
-  Enviado: 'bg-sky-50 text-sky-800 border-sky-200',
-  Entregado: 'bg-[#9CAF88]/25 text-[#2D2D2D] border-[#9CAF88]',
-  Cancelado: 'bg-red-50 text-red-700 border-red-200',
+  pending: ORDER_STATUS_META.pending.className,
+  preparing: ORDER_STATUS_META.preparing.className,
+  shipped: ORDER_STATUS_META.shipped.className,
+  delivered: ORDER_STATUS_META.delivered.className,
+  cancelled: ORDER_STATUS_META.cancelled.className,
 };
 
 export const PAYMENT_STATUS_LABELS = {

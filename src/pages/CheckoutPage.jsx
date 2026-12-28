@@ -18,7 +18,7 @@ import { getUserAddresses, getUserPaymentMethods } from '../services/accountServ
 import { forwardGeocode } from '../services/geocodingService';
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
-import { formatPrice } from '../utils/formatters';
+import { formatPrice, getOrderStatusMeta } from '../utils/formatters';
 import { getFriendlyErrorMessage } from '../utils/security';
 
 const CITY_COORDS = {
@@ -231,7 +231,7 @@ export default function CheckoutPage() {
           )}
           <div className="mt-6 rounded-2xl bg-[#FAF9F6] p-4 text-left text-xs text-[#2D2D2D]/80 space-y-1.5">
             <p>
-              <strong>Estado del envío:</strong> {completedOrder.status}
+              <strong>Estado del envío:</strong> {getOrderStatusMeta(completedOrder.status).label}
             </p>
             <p>
               <strong>Estado del pago en BD:</strong>{' '}

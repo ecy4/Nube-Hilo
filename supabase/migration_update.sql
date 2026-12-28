@@ -33,9 +33,28 @@ ALTER TABLE IF EXISTS public.products
 
 ALTER TABLE IF EXISTS public.orders
   ADD COLUMN IF NOT EXISTS address_details text DEFAULT '',
-  ADD COLUMN IF NOT EXISTS payment_provider text NOT NULL DEFAULT 'mock',
+  ADD COLUMN IF NOT EXISTS payment_provider text NOT NULL DEFAULT 'wompi',
   ADD COLUMN IF NOT EXISTS payment_reference text,
+  ADD COLUMN IF NOT EXISTS tracking_number text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS admin_notes text DEFAULT '',
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+-- Estandarizar columna status en public.orders (pending, preparing, shipped, delivered, cancelled)
+DO $$
+BEGIN
+  -- Migrar estados previos en español si existieran
+  UPDATE public.orders SET status = 'pending'   WHERE status = 'Pendiente';
+  UPDATE public.orders SET status = 'preparing' WHERE status = 'En preparación';
+  UPDATE public.orders SET status = 'shipped'   WHERE status IN ('Enviado', 'En camino');
+  UPDATE public.orders SET status = 'delivered' WHERE status = 'Entregado';
+  UPDATE public.orders SET status = 'cancelled' WHERE status = 'Cancelado';
+
+  ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_status_check;
+  ALTER TABLE public.orders ALTER COLUMN status SET DEFAULT 'pending';
+  ALTER TABLE public.orders
+    ADD CONSTRAINT orders_status_check
+    CHECK (status IN ('pending', 'preparing', 'shipped', 'delivered', 'cancelled'));
+END $$;
 
 ALTER TABLE IF EXISTS public.order_items
   ADD COLUMN IF NOT EXISTS product_image text,
@@ -251,7 +270,7 @@ BEGIN
     v_user_id,
     trim(p_customer_name),
     COALESCE(v_user_email, trim(p_customer_email)),
-    'Pendiente',
+    'pending',
     'pending',
     v_provider,
     LEFT(COALESCE(p_payment_reference, ''), 120),

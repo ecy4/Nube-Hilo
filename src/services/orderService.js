@@ -73,13 +73,27 @@ export async function getAllOrders() {
   return data || [];
 }
 
-export async function updateOrderStatus(orderId, status) {
+export async function updateOrderStatus(orderId, payload) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Supabase no está configurado.');
   }
+
+  const updates =
+    typeof payload === 'string'
+      ? { status: payload }
+      : {
+          ...(payload.status !== undefined ? { status: payload.status } : {}),
+          ...(payload.trackingNumber !== undefined
+            ? { tracking_number: sanitizeText(payload.trackingNumber, 120) }
+            : {}),
+          ...(payload.adminNotes !== undefined
+            ? { admin_notes: sanitizeText(payload.adminNotes, 500) }
+            : {}),
+        };
+
   const { data, error } = await supabase
     .from('orders')
-    .update({ status, updated_at: new Date().toISOString() })
+    .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('id', orderId)
     .select('*, order_items(*)')
     .single();
