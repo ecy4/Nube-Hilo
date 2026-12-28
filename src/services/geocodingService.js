@@ -113,10 +113,10 @@ async function queryNominatimSingle(queryText, signal) {
 }
 
 /**
- * Búsqueda en cascada inteligente para direcciones colombianas:
- * 1. Dirección normalizada + Ciudad + Departamento + País
- * 2. Solo vía principal (sin número de casa) + Barrio + Ciudad + País
- * 3. Barrio + Ciudad + Departamento + País
+ * Búsqueda en cascada inteligente para direcciones colombianas (prioriza barrio):
+ * 1. Dirección normalizada + Barrio + Ciudad + País (o Dirección + Ciudad si no hay barrio)
+ * 2. Si hay Barrio: Barrio + Ciudad + Departamento + País (evita caer en otro extremo de la vía)
+ * 3. Solo si NO hay Barrio: Vía principal + Ciudad + País
  * 4. Ciudad + Departamento + País
  */
 export async function forwardGeocodeCascade(
@@ -132,7 +132,14 @@ export async function forwardGeocodeCascade(
 
   const attempts = [];
 
-  if (normAddr && (cleanCity || cleanDept)) {
+  // 1. Dirección exacta incluyendo barrio si está presente
+  if (normAddr && cleanNeigh && (cleanCity || cleanDept)) {
+    attempts.push({
+      level: 'exact',
+      zoom: 17,
+      query: [normAddr, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
+    });
+  } else if (normAddr && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'exact',
       zoom: 17,
@@ -140,28 +147,23 @@ export async function forwardGeocodeCascade(
     });
   }
 
-  if (mainRoad && mainRoad !== normAddr && (cleanNeigh || cleanCity)) {
-    attempts.push({
-      level: 'street',
-      zoom: 16,
-      query: [mainRoad, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
-    });
-  } else if (mainRoad && cleanNeigh && cleanCity) {
-    attempts.push({
-      level: 'street',
-      zoom: 16,
-      query: [mainRoad, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
-    });
-  }
-
+  // 2. Prioridad al barrio para caer en la zona correcta de la ciudad
   if (cleanNeigh && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'neighborhood',
       zoom: 15,
       query: [cleanNeigh, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
     });
+  } else if (mainRoad && cleanCity) {
+    // 3. Solo si no hay barrio, buscar la vía principal + ciudad
+    attempts.push({
+      level: 'street',
+      zoom: 15,
+      query: [mainRoad, cleanCity, cleanCountry].filter(Boolean).join(', '),
+    });
   }
 
+  // 4. Fallback final a ciudad + departamento
   if (cleanCity) {
     attempts.push({
       level: 'city',

@@ -27,7 +27,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - **Mapas Interactivos (`LocationMap.jsx`, `AddressFormWithMap.jsx` y `geocodingService.js`):**
   - Capa base gratuita de **OpenStreetMap** (`tile.openstreetmap.org`, sin API key en Vercel) con filtro CSS suave (`.leaflet-tile-pane`), marcador personalizado (`#2D2D2D` / `#9CAF88`) y confirmación limpia (*"Ubicación fijada en el mapa ✓"*) ocultando coordenadas crudas al cliente.
   - Componente compartido **Mapa Primero** (`AddressFormWithMap.jsx`) usado en `/cuenta?section=direcciones` y `/checkout`, dividido en 2 bloques (*1. Detalles de la dirección* y *2. Quién recibe* con chips `Casa`/`Oficina`/`Otro`) y validación inline de campos `*`.
-  - Normalización de nomenclatura colombiana (`#`, `cra`/`kr` → `Carrera`, `cll`/`cl` → `Calle`, `diag` → `Diagonal`, `transv` → `Transversal`) y **búsqueda en cascada** (`forwardGeocodeCascade` en 4 niveles con `debounce` de 800 ms + aviso amable si cae en barrio/ciudad).
+  - Normalización de nomenclatura colombiana (`#`, `cra`/`kr` → `Carrera`, `cll`/`cl` → `Calle`, `diag` → `Diagonal`, `transv` → `Transversal`) y **búsqueda en cascada priorizando barrio** (`Dirección + Barrio + Ciudad` → `Barrio + Ciudad + Depto` → `Vía + Ciudad` si no hay barrio → `Ciudad`), sin `<Popup>` bloqueante sobre el pin, botón compacto `GPS` y altura de mapa igualada al formulario en desktop.
 - **Enrutamiento y Navegación SPA:**
   - `vercel.json` redirige cualquier ruta interna (`/(.*)`) a `/index.html` para evitar 404 en recargas en Vercel.
   - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.

@@ -14,7 +14,7 @@ export default function AddressFormWithMap({
   onCancel,
   saving = false,
   submitLabel = 'Guardar dirección',
-  mapHeightClass = 'h-[280px] sm:h-[360px] lg:h-[420px]',
+  mapHeightClass = 'min-h-[300px] sm:min-h-[380px] lg:h-full lg:min-h-[460px]',
 }) {
   const [mapZoom, setMapZoom] = useState(15);
   const [cascadeNotice, setCascadeNotice] = useState('');
@@ -72,11 +72,11 @@ export default function AddressFormWithMap({
 
           if (result.level === 'neighborhood' && result.fallbackNeighborhood) {
             setCascadeNotice(
-              `Te ubicamos en el barrio ${result.fallbackNeighborhood}. Arrastra el pin al punto exacto de tu dirección.`
+              `Ubicado en ${result.fallbackNeighborhood}. Arrastra el pin a tu dirección exacta.`
             );
           } else if (result.level === 'city' && result.fallbackCity) {
             setCascadeNotice(
-              `Te ubicamos en ${result.fallbackCity}. Arrastra el pin al punto exacto de tu dirección.`
+              `Ubicado en ${result.fallbackCity}. Arrastra el pin a tu dirección exacta.`
             );
           }
         } catch (err) {
@@ -128,10 +128,10 @@ export default function AddressFormWithMap({
 
   return (
     <div className="space-y-6">
-      {/* Layout Mapa Primero: arriba en celular, 2 columnas en desktop */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Columna izquierda: Mapa + Buscador unificado + Usar mi ubicación */}
-        <div className="lg:col-span-6">
+      {/* Layout Mapa Primero: arriba en celular, 2 columnas igualadas en desktop */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+        {/* Columna izquierda: Mapa + Buscador unificado + GPS */}
+        <div className="flex flex-col lg:col-span-6">
           <LocationMap
             latitude={value.latitude}
             longitude={value.longitude}

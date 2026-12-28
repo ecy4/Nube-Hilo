@@ -332,7 +332,6 @@ export default function CheckoutPage() {
                 showLabelChips={false}
                 showDefaultCheckbox={false}
                 showActions={false}
-                mapHeightClass="h-[280px] sm:h-[340px] lg:h-[390px]"
               />
             </div>
           </section>

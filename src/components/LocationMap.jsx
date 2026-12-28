@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { AlertCircle, CheckCircle2, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import {
   forwardGeocodeCascade,
   reverseGeocode,
@@ -48,7 +48,7 @@ function FlyToLocation({ lat, lng, zoom }) {
   return null;
 }
 
-function DraggableMarker({ position, draggable, onPositionChange, popupText }) {
+function DraggableMarker({ position, draggable, onPositionChange }) {
   const markerRef = useRef(null);
 
   useMapEvents({
@@ -79,9 +79,7 @@ function DraggableMarker({ position, draggable, onPositionChange, popupText }) {
       position={position}
       ref={markerRef}
       icon={customPinIcon}
-    >
-      {popupText && <Popup>{popupText}</Popup>}
-    </Marker>
+    />
   );
 }
 
@@ -94,8 +92,7 @@ export default function LocationMap({
   onChange,
   onAddressResolved,
   draggable = true,
-  heightClass = 'h-[280px] sm:h-[360px]',
-  popupText = 'Punto de entrega confirmado',
+  heightClass = 'min-h-[300px] sm:min-h-[380px] lg:min-h-[460px]',
 }) {
   const position = [Number(latitude) || 4.711, Number(longitude) || -74.0721];
   const [locatingGps, setLocatingGps] = useState(false);
@@ -277,11 +274,11 @@ export default function LocationMap({
   const isBusy = resolvingAddress || syncingFromForm;
 
   return (
-    <div className="space-y-2.5">
-      {/* Barra superior unificada: Buscador + Usar mi ubicación */}
+    <div className="flex h-full flex-col gap-2.5">
+      {/* Barra superior unificada: Buscador amplio + botón compacto GPS */}
       {draggable && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div ref={searchBoxRef} className="relative flex-1">
+        <div className="flex items-center gap-2">
+          <div ref={searchBoxRef} className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#2D2D2D]/45" />
             <input
               type="text"
@@ -289,7 +286,7 @@ export default function LocationMap({
               onFocus={() => setDropdownOpen(true)}
               onChange={(e) => handleSearchChange(e.target.value)}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Buscar dirección (ej. Cra 48A #111-12, Medellín)..."
+              placeholder="Buscar dirección o barrio..."
               className="min-h-[40px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2 pl-9 pr-9 text-xs text-[#2D2D2D] placeholder:text-[#2D2D2D]/45 transition-colors focus:border-[#D4C5B9] focus:bg-white focus:outline-none"
             />
             {searchingPlace ? (
@@ -349,32 +346,29 @@ export default function LocationMap({
             type="button"
             disabled={locatingGps}
             onClick={handleLocateMe}
-            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-4 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-[#FAF9F6] disabled:opacity-70"
+            title="Usar mi ubicación actual"
+            aria-label="Usar mi ubicación actual"
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-3.5 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-[#FAF9F6] disabled:opacity-70"
           >
             {locatingGps ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9CAF88]" />
-                Ubicando...
-              </>
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9CAF88]" />
             ) : (
-              <>
-                <LocateFixed className="h-3.5 w-3.5 text-[#9CAF88]" />
-                Usar mi ubicación
-              </>
+              <LocateFixed className="h-3.5 w-3.5 text-[#9CAF88]" />
             )}
+            <span>{locatingGps ? '...' : 'GPS'}</span>
           </button>
         </div>
       )}
 
-      {/* Mapa OpenStreetMap con filtro suave */}
+      {/* Mapa OpenStreetMap con filtro suave (estira para igualar altura del formulario) */}
       <div
-        className={`relative w-full overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#FAF9F6] ${heightClass}`}
+        className={`relative w-full flex-1 overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#FAF9F6] ${heightClass}`}
       >
         <MapContainer
           center={position}
           zoom={15}
           scrollWheelZoom={false}
-          className="h-full w-full"
+          className="h-full min-h-[inherit] w-full"
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -385,7 +379,6 @@ export default function LocationMap({
             position={position}
             draggable={draggable}
             onPositionChange={handlePinMoved}
-            popupText={popupText}
           />
         </MapContainer>
 
@@ -397,23 +390,23 @@ export default function LocationMap({
         )}
       </div>
 
-      {/* Confirmación limpia sin coordenadas crudas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2D2D2D]/60">
-        <span>
-          {draggable
-            ? 'Arrastra el pin o haz clic en el mapa para afinar el punto exacto.'
-            : 'Ubicación confirmada para el envío.'}
-        </span>
-        <span className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]">
-          <CheckCircle2 className="h-3.5 w-3.5 text-[#9CAF88]" />
-          Ubicación fijada en el mapa
-        </span>
-      </div>
-
-      {displayedNotice && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      {/* Estado / aviso discreto debajo del mapa */}
+      {displayedNotice ? (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-800">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{displayedNotice}</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2D2D2D]/60">
+          <span>
+            {draggable
+              ? 'Arrastra el pin o haz clic en el mapa para afinar el punto exacto.'
+              : 'Ubicación registrada para el envío.'}
+          </span>
+          <span className="inline-flex items-center gap-1 font-medium text-[#2D2D2D]">
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#9CAF88]" />
+            Ubicación fijada
+          </span>
         </div>
       )}
     </div>
