@@ -23,27 +23,36 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
   - El trigger `on_auth_user_created` crea perfiles nuevos siempre con rol `customer`.
   - Los pedidos se crean mediante la función RPC `public.create_order`, que valida precios reales desde `public.products`, verifica stock por talla y descuenta inventario atómicamente en el servidor.
 - **Pagos desacoplados:**
-  - `/src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
+  - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
+- **Mapas Interactivos (`LocationMap.jsx`):**
+  - Implementado con `leaflet` + `react-leaflet` y marcador SVG personalizado (`L.divIcon`) para evitar problemas de rutas de iconos en Vite. Soporta modo arrastrable + geolocalización en `/checkout` y modo solo lectura en `/mis-pedidos` y `/admin`.
 - **Modo Demo / Fallback:**
-  - Si `.env` no está configurado aún, la tienda puede mostrar un catálogo de ejemplo local para previsualización visual, indicando claramente el estado de conexión con Supabase.
+  - Si `.env` no está configurado aún, `productService.js` carga `MOCK_PRODUCTS` para previsualización visual sin errores.
 
-## 4. Esquema de Base de Datos (`supabase/schema.sql`)
-- `public.profiles`: `id` (PK -> `auth.users`), `email`, `full_name`, `phone`, `role` (`customer` | `admin`).
-- `public.products`: `id`, `name`, `slug`, `description`, `category`, `price`, `sizes`, `stock_by_size` (jsonb), `total_stock` (sincronizado por trigger), `colors` (jsonb), `images` (`text[]`), `is_active`.
-- `public.orders`: `id`, `order_number`, `user_id`, `status`, `payment_status`, `payment_provider`, `payment_reference`, `subtotal`, `shipping_cost`, `total`, campos de dirección detallada (`country`, `department`, `city`, `neighborhood`, `address_line`, `address_details`, `contact_phone`) y coordenadas (`latitude`, `longitude`).
-- `public.order_items`: `id`, `order_id`, `product_id`, `product_name`, `product_image`, `size`, `color`, `quantity`, `unit_price`, `line_total`.
-- **Storage:** Bucket `product-images` (lectura pública; `SELECT`/`INSERT`/`UPDATE`/`DELETE` restringidos a `admin`).
+## 4. Estructura de Módulos (`src/`)
+- `src/lib/supabase.js` — Cliente Supabase y bandera `isSupabaseConfigured`.
+- `src/context/AuthContext.jsx` — Sesión, perfil, `isAdmin`, `signIn`, `signUp`, `signOut`.
+- `src/context/CartContext.jsx` — Carrito persistente en `localStorage`, drawer y cálculo de envío.
+- `src/services/productService.js` — Lectura de catálogo, CRUD admin y subida de imágenes a Storage (`product-images`).
+- `src/services/orderService.js` — Creación de órdenes vía RPC `create_order`, historial y actualización de estado.
+- `src/services/paymentService.js` — Pasarela desacoplada (`mock`, `wompi`, `mercadopago`, `stripe`).
+- `src/pages/CatalogPage.jsx` — Hero, buscador, filtros por categoría/precio y grid con `ProductCard`.
+- `src/pages/CheckoutPage.jsx` — Formulario de dirección detallada, mapa interactivo y pago.
+- `src/pages/AuthPage.jsx` — Registro e inicio de sesión con Supabase Auth.
+- `src/pages/OrdersPage.jsx` — Historial de pedidos protegido con mapa de entrega.
+- `src/pages/AdminDashboard.jsx` — KPIs, gráfico de ingresos, CRUD de prendas y control de pedidos.
 
 ## 5. Estado Actual de los Módulos
 - [x] Inicialización de Vite + React + Tailwind CSS v4
 - [x] Instalación de dependencias (`lucide-react`, `leaflet`, `react-leaflet`, `@supabase/supabase-js`, `react-router-dom`)
 - [x] `supabase/schema.sql`, `.env.example`, `README.md` e `IA_MEMORY.md`
-- [ ] Configuración de tema, cliente Supabase, `AuthContext` y `CartContext`
-- [ ] Catálogo, carrusel, filtros y Drawer del carrito
-- [ ] Checkout, `paymentService.js` y mapa interactivo Leaflet
-- [ ] Autenticación e Historial de pedidos del cliente
-- [ ] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
+- [x] Configuración de tema, cliente Supabase, `AuthContext` y `CartContext`
+- [x] Catálogo, carrusel, filtros y Drawer del carrito
+- [x] Checkout, `paymentService.js` y mapa interactivo Leaflet
+- [x] Autenticación e Historial de pedidos del cliente
+- [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
 
-## 6. Próximos Pasos
-1. Realizar primer commit y push de la estructura base.
-2. Configurar estilos base (`index.css`), cliente Supabase y contextos globales (`AuthContext`, `CartContext`).
+## 6. Próximos Pasos (Configuración del usuario)
+1. Crear proyecto en Supabase y ejecutar `supabase/schema.sql`.
+2. Copiar `.env.example` a `.env` con las credenciales reales.
+3. Promover el usuario administrador en `public.profiles`.
