@@ -26,8 +26,13 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
   - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
 - **Mapas Interactivos (`LocationMap.jsx`):**
   - Implementado con `leaflet` + `react-leaflet` y marcador SVG personalizado (`L.divIcon`) para evitar problemas de rutas de iconos en Vite. Soporta modo arrastrable + geolocalización en `/checkout` y modo solo lectura en `/mis-pedidos` y `/admin`.
+- **Enrutamiento y Navegación SPA:**
+  - `vercel.json` redirige cualquier ruta interna (`/(.*)`) a `/index.html` para evitar 404 en recargas en Vercel.
+  - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.
+  - Ruta comodín `path="*"` renderiza `NotFoundPage.jsx` (404 elegante con enlaces a `/` y `/search`).
+  - Filtros del catálogo (`q`, `category`, `sort`, `max`) y pestañas de `/admin` (`tab`) sincronizados mediante `useSearchParams` para soporte real de los botones Atrás / Adelante del navegador.
 - **Modo Demo / Fallback:**
-  - Si `.env` no está configurado aún, `productService.js` carga `MOCK_PRODUCTS` para previsualización visual sin errores.
+  - Si `.env` no está configurado aún, `productService.js` carga `MOCK_PRODUCTS` con fotografía editorial verificada en paleta neutra (crema, arena, blanco, salvia y carbón).
 
 ## 4. Estructura de Módulos (`src/`)
 - `src/lib/supabase.js` — Cliente Supabase y bandera `isSupabaseConfigured`.
@@ -36,7 +41,8 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - `src/services/productService.js` — Lectura de catálogo, CRUD admin y subida de imágenes a Storage (`product-images`).
 - `src/services/orderService.js` — Creación de órdenes vía RPC `create_order`, historial y actualización de estado.
 - `src/services/paymentService.js` — Pasarela desacoplada (`mock`, `wompi`, `mercadopago`, `stripe`).
-- `src/pages/CatalogPage.jsx` — Hero, buscador, filtros por categoría/precio y grid con `ProductCard`.
+- `src/pages/CatalogPage.jsx` — Hero editorial dividido, buscador, filtros sincronizados con URL y grid con `ProductCard` estilizado.
+- `src/pages/NotFoundPage.jsx` — Página 404 minimalista con retorno al inicio y acceso a `/search`.
 - `src/pages/CheckoutPage.jsx` — Formulario de dirección detallada, mapa interactivo y pago.
 - `src/pages/AuthPage.jsx` — Registro e inicio de sesión con Supabase Auth.
 - `src/pages/OrdersPage.jsx` — Historial de pedidos protegido con mapa de entrega.

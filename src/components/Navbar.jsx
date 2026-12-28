@@ -1,4 +1,4 @@
-import { LogOut, Package, ShieldCheck, ShoppingBag, User } from 'lucide-react';
+import { LogOut, Package, Search, ShieldCheck, ShoppingBag, User } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -50,7 +50,16 @@ export default function Navbar() {
           )}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <Link
+            to="/search"
+            title="Buscar prendas"
+            aria-label="Buscar prendas"
+            className="rounded-full p-2 text-[#2D2D2D]/70 transition-colors hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
+          >
+            <Search className="h-4 w-4" />
+          </Link>
+
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
               <Link

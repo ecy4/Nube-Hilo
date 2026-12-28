@@ -1,19 +1,32 @@
-import { Search, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowDownRight, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
-import { PRODUCT_CATEGORIES } from '../data/mockProducts';
+import { HERO_EDITORIAL_IMAGE, PRODUCT_CATEGORIES } from '../data/mockProducts';
 import { getProducts } from '../services/productService';
 import { formatPrice } from '../utils/formatters';
 
-export default function CatalogPage() {
+const DEFAULT_MAX_PRICE = 350000;
+
+export default function CatalogPage({ autoFocusSearch = false }) {
   const [products, setProducts] = useState([]);
   const [source, setSource] = useState('supabase');
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('Todas');
-  const [maxPrice, setMaxPrice] = useState(350000);
-  const [sortBy, setSortBy] = useState('featured');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchInputRef = useRef(null);
+  const catalogSectionRef = useRef(null);
+
+  // Estado derivado de la URL para sincronización real con botones Atrás / Adelante
+  const search = searchParams.get('q') || '';
+  const category = PRODUCT_CATEGORIES.includes(searchParams.get('category'))
+    ? searchParams.get('category')
+    : 'Todas';
+  const sortBy = ['featured', 'price-asc', 'price-desc'].includes(searchParams.get('sort'))
+    ? searchParams.get('sort')
+    : 'featured';
+  const rawMax = Number(searchParams.get('max'));
+  const maxPrice = Number.isFinite(rawMax) && rawMax >= 50000 ? rawMax : DEFAULT_MAX_PRICE;
 
   useEffect(() => {
     let active = true;
@@ -27,6 +40,40 @@ export default function CatalogPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (autoFocusSearch && searchInputRef.current) {
+      searchInputRef.current.focus();
+      catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [autoFocusSearch]);
+
+  function updateQueryParam(updates, { replace = false } = {}) {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      const isDefault =
+        value === '' ||
+        value == null ||
+        (key === 'category' && value === 'Todas') ||
+        (key === 'sort' && value === 'featured') ||
+        (key === 'max' && Number(value) === DEFAULT_MAX_PRICE);
+
+      if (isDefault) {
+        next.delete(key);
+      } else {
+        next.set(key, String(value));
+      }
+    });
+    setSearchParams(next, { replace });
+  }
+
+  function handleResetFilters() {
+    setSearchParams({}, { replace: false });
+  }
+
+  function scrollToCatalog() {
+    catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -52,48 +99,139 @@ export default function CatalogPage() {
     return list;
   }, [products, search, category, maxPrice, sortBy]);
 
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Hero minimalista */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#E5E5E0] bg-white px-6 py-12 sm:px-12 sm:py-16">
-        <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D4C5B9]/30 px-3 py-1 text-xs font-medium text-[#2D2D2D]">
-            <Sparkles className="h-3.5 w-3.5 text-[#9CAF88]" />
-            Nueva Colección Esencial
-          </span>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl">
-            Siluetas serenas para vestir todos los días.
-          </h1>
-          <p className="mt-4 text-sm leading-relaxed text-[#2D2D2D]/70 sm:text-base">
-            Prendas confeccionadas en fibras naturales con tonos neutros y cortes atemporales.
-            Diseñadas para durar y combinar sin esfuerzo.
-          </p>
-        </div>
+  const hasActiveFilters =
+    Boolean(search) ||
+    category !== 'Todas' ||
+    sortBy !== 'featured' ||
+    maxPrice !== DEFAULT_MAX_PRICE;
 
-        <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-[#D4C5B9]/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 right-16 h-48 w-48 rounded-full bg-[#9CAF88]/20 blur-3xl" />
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+      {/* Hero editorial dividido */}
+      <section className="overflow-hidden rounded-[28px] border border-[#E5E5E0] bg-white shadow-[0_1px_3px_rgba(45,45,45,0.03)]">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Columna editorial izquierda */}
+          <div className="flex flex-col justify-between p-8 sm:p-12 lg:col-span-7 lg:p-14">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#2D2D2D]/80">
+                <Sparkles className="h-3.5 w-3.5 text-[#9CAF88]" />
+                Colección Esencial 2026
+              </span>
+
+              <h1 className="mt-6 text-3xl font-semibold tracking-tight text-[#2D2D2D] sm:text-5xl sm:leading-[1.12]">
+                Siluetas serenas para vestir todos los días.
+              </h1>
+
+              <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#2D2D2D]/68 sm:text-base">
+                Prendas confeccionadas en fibras naturales con paleta neutra, cortes limpios y
+                texturas atemporales. Diseñadas para combinar sin esfuerzo y acompañarte por años.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={scrollToCatalog}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3 text-xs font-medium tracking-wide text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90"
+                >
+                  Explorar colección
+                  <ArrowDownRight className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateQueryParam({ category: 'Abrigos' });
+                    scrollToCatalog();
+                  }}
+                  className="rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-5 py-3 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-white"
+                >
+                  Ver abrigos &amp; capas
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-[#E5E5E0]/80 pt-6 text-xs">
+              <div>
+                <p className="font-semibold text-[#2D2D2D]">100% Fibras</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Lino y algodón natural</p>
+              </div>
+              <div>
+                <p className="font-semibold text-[#2D2D2D]">Envío Gratis</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Desde $150.000 COP</p>
+              </div>
+              <div>
+                <p className="font-semibold text-[#2D2D2D]">Entrega Exacta</p>
+                <p className="mt-0.5 text-[#2D2D2D]/55">Confirmada en mapa</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Columna fotográfica editorial derecha */}
+          <div className="relative min-h-[300px] bg-[#FAF9F6] lg:col-span-5 lg:min-h-[460px]">
+            <img
+              src={HERO_EDITORIAL_IMAGE}
+              alt="Colección minimalista Nube & Hilo en tonos neutros"
+              className="h-full w-full object-cover object-center"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2D2D2D]/20 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/15 lg:via-transparent lg:to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/60 bg-white/88 px-4 py-3 backdrop-blur-md">
+              <div>
+                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#2D2D2D]/55">
+                  Cápsula Neutros
+                </p>
+                <p className="text-xs font-semibold text-[#2D2D2D]">
+                  Arena • Crema • Salvia • Carbón
+                </p>
+              </div>
+              <div className="flex items-center -space-x-1">
+                {['#FAF9F6', '#D4C5B9', '#9CAF88', '#2D2D2D'].map((hex) => (
+                  <span
+                    key={hex}
+                    className="h-4 w-4 rounded-full border border-white shadow-xs"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       {source === 'mock' && (
-        <div className="mt-6 rounded-2xl border border-[#D4C5B9] bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
-          Mostrando catálogo de demostración. Configura tu archivo <code>.env</code> y ejecuta{' '}
-          <code>supabase/schema.sql</code> para conectar tu inventario real de Supabase.
+        <div className="mt-6 rounded-2xl border border-[#D4C5B9]/70 bg-[#D4C5B9]/15 px-4 py-3 text-xs text-[#2D2D2D]/80">
+          Mostrando catálogo editorial de demostración. Configura tu archivo <code>.env</code> y
+          ejecuta <code>supabase/schema.sql</code> para conectar tu inventario real de Supabase.
         </div>
       )}
 
-      {/* Barra de búsqueda y filtros */}
-      <section className="mt-8 space-y-4 rounded-2xl border border-[#E5E5E0] bg-white p-4 sm:p-5">
+      {/* Barra de búsqueda y filtros sincronizados con la URL */}
+      <section
+        id="catalogo"
+        ref={catalogSectionRef}
+        className="mt-10 scroll-mt-20 space-y-4 rounded-3xl border border-[#E5E5E0] bg-white p-4 sm:p-6"
+      >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {/* Buscador */}
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/45" />
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/45" />
             <input
+              ref={searchInputRef}
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar camisas, lino, abrigos..."
-              className="w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-10 pr-4 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 focus:border-[#2D2D2D] focus:outline-none"
+              onChange={(e) => updateQueryParam({ q: e.target.value }, { replace: true })}
+              placeholder="Buscar camisas, lino, abrigos, tejidos..."
+              className="w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-11 pr-10 text-sm text-[#2D2D2D] placeholder:text-[#2D2D2D]/40 transition-colors focus:border-[#2D2D2D] focus:bg-white focus:outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => updateQueryParam({ q: '' })}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#2D2D2D]/45 hover:bg-[#E5E5E0]/50 hover:text-[#2D2D2D]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           {/* Precio máximo y orden */}
@@ -109,15 +247,15 @@ export default function CatalogPage() {
                 max={400000}
                 step={10000}
                 value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
+                onChange={(e) => updateQueryParam({ max: Number(e.target.value) })}
                 className="w-28 accent-[#2D2D2D]"
               />
             </div>
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2 text-xs font-medium text-[#2D2D2D] focus:border-[#2D2D2D] focus:outline-none"
+              onChange={(e) => updateQueryParam({ sort: e.target.value })}
+              className="rounded-full border border-[#E5E5E0] bg-[#FAF9F6] px-4 py-2 text-xs font-medium text-[#2D2D2D] focus:border-[#2D2D2D] focus:outline-none"
             >
               <option value="featured">Destacados</option>
               <option value="price-asc">Precio: menor a mayor</option>
@@ -126,41 +264,59 @@ export default function CatalogPage() {
           </div>
         </div>
 
-        {/* Categorías */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {PRODUCT_CATEGORIES.map((cat) => {
-            const active = category === cat;
-            return (
+        {/* Categorías y contador */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap gap-2">
+            {PRODUCT_CATEGORIES.map((cat) => {
+              const active = category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => updateQueryParam({ category: cat })}
+                  className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-[#2D2D2D] text-[#FAF9F6]'
+                      : 'border border-[#E5E5E0] bg-[#FAF9F6] text-[#2D2D2D]/75 hover:border-[#D4C5B9] hover:text-[#2D2D2D]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-[#2D2D2D]/55">
+            <span>
+              {filteredProducts.length}{' '}
+              {filteredProducts.length === 1 ? 'prenda' : 'prendas'}
+            </span>
+            {hasActiveFilters && (
               <button
-                key={cat}
                 type="button"
-                onClick={() => setCategory(cat)}
-                className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
-                  active
-                    ? 'bg-[#2D2D2D] text-[#FAF9F6]'
-                    : 'border border-[#E5E5E0] bg-[#FAF9F6] text-[#2D2D2D]/75 hover:border-[#D4C5B9] hover:text-[#2D2D2D]'
-                }`}
+                onClick={handleResetFilters}
+                className="font-medium text-[#2D2D2D] underline underline-offset-4 hover:text-[#9CAF88]"
               >
-                {cat}
+                Restablecer
               </button>
-            );
-          })}
+            )}
+          </div>
         </div>
       </section>
 
       {/* Grid de productos */}
       <section className="mt-8">
         {loading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="h-[460px] animate-pulse rounded-2xl border border-[#E5E5E0] bg-white"
+                className="h-[500px] animate-pulse rounded-3xl border border-[#E5E5E0] bg-white"
               />
             ))}
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="rounded-2xl border border-[#E5E5E0] bg-white py-16 text-center">
+          <div className="rounded-3xl border border-[#E5E5E0] bg-white py-16 text-center">
             <p className="text-base font-medium text-[#2D2D2D]">
               No encontramos prendas con esos filtros
             </p>
@@ -169,18 +325,14 @@ export default function CatalogPage() {
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setCategory('Todas');
-                setMaxPrice(400000);
-              }}
-              className="mt-4 rounded-full border border-[#2D2D2D] px-5 py-2 text-xs font-medium text-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-white"
+              onClick={handleResetFilters}
+              className="mt-5 rounded-full border border-[#2D2D2D] px-5 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:bg-[#2D2D2D] hover:text-[#FAF9F6]"
             >
               Limpiar filtros
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

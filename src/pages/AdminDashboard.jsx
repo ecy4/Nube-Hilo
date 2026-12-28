@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import LocationMap from '../components/LocationMap';
 import ProductFormModal from '../components/admin/ProductFormModal';
 import { getAllOrders, updateOrderStatus } from '../services/orderService';
@@ -26,7 +27,18 @@ import { formatDate, formatPrice, ORDER_STATUS_STYLES } from '../utils/formatter
 const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 'Cancelado'];
 
 export default function AdminDashboard() {
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab = ['overview', 'products', 'orders'].includes(tabParam) ? tabParam : 'overview';
+
+  function setTab(nextTab) {
+    if (nextTab === 'overview') {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab: nextTab });
+    }
+  }
+
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);

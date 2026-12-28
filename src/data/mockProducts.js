@@ -10,12 +10,15 @@ export const PRODUCT_CATEGORIES = [
 
 export const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 
+export const HERO_EDITORIAL_IMAGE =
+  'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1200&q=85';
+
 export const MOCK_PRODUCTS = [
   {
     id: '11111111-1111-1111-1111-111111111101',
     name: 'Camisa Lino Orgánico Brisa',
     description:
-      'Camisa de corte relajado confeccionada en lino 100% orgánico transpirable. Botones de nácar natural y caída fluida.',
+      'Camisa esencial de corte relajado en fibras ligeras de lino y algodón orgánico. Tono neutro atemporal y caída natural.',
     category: 'Camisas',
     price: 145000,
     sizes: ['XS', 'S', 'M', 'L', 'XL'],
@@ -27,108 +30,109 @@ export const MOCK_PRODUCTS = [
       { name: 'Salvia', hex: '#9CAF88' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },
   {
     id: '11111111-1111-1111-1111-111111111102',
-    name: 'Pantalón Sastre Tiro Alto',
+    name: 'Pantalón Chino Corte Limpio Arena',
     description:
-      'Pantalón de pinzas con caída amplia en mezcla de algodón y viscosa. Pretina limpia y bolsillos laterales discretos.',
+      'Pantalón de silueta limpia en gabardina de algodón peinado tono arena. Versátil, cómodo y con caída estructurada.',
     category: 'Pantalones',
     price: 189000,
     sizes: ['XS', 'S', 'M', 'L', 'XL'],
     stock_by_size: { XS: 2, S: 5, M: 7, L: 4, XL: 2 },
     total_stock: 20,
     colors: [
-      { name: 'Piedra', hex: '#C8C3BA' },
-      { name: 'Carbón', hex: '#2D2D2D' },
+      { name: 'Arena', hex: '#C8B8A2' },
+      { name: 'Carbón Suave', hex: '#2D2D2D' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },
   {
     id: '11111111-1111-1111-1111-111111111103',
-    name: 'Suéter Tejido Punto Grueso',
+    name: 'Suéter Algodón Minimal Crema',
     description:
-      'Tejido en algodón peinado suave al tacto. Cuello redondo acanalado y mangas ligeramente abullonadas.',
+      'Prenda de cuello redondo en algodón peinado suave al tacto con terminaciones limpias y tono crema cálido.',
     category: 'Tejidos',
     price: 165000,
     sizes: ['XS', 'S', 'M', 'L'],
     stock_by_size: { XS: 3, S: 6, M: 5, L: 3, XL: 0 },
     total_stock: 17,
     colors: [
+      { name: 'Crema', hex: '#F3EFE6' },
       { name: 'Avena', hex: '#E6DDD3' },
       { name: 'Salvia', hex: '#9CAF88' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=900&q=80',
       'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },
   {
     id: '11111111-1111-1111-1111-111111111104',
-    name: 'Gabardina Minimalista Otoño',
+    name: 'Abrigo Solapa Minimalista Arena',
     description:
-      'Abrigo ligero repelente al agua con cinturón ajustable y solapa clásica. Ideal para entretiempo.',
+      'Abrigo estructurado de entretiempo con cinturón anudable y solapa amplia en tono arena tostada.',
     category: 'Abrigos',
     price: 295000,
     sizes: ['S', 'M', 'L', 'XL'],
     stock_by_size: { XS: 0, S: 3, M: 4, L: 3, XL: 2 },
     total_stock: 12,
     colors: [
-      { name: 'Arena Tostada', hex: '#C2B2A3' },
-      { name: 'Oliva Suave', hex: '#8D9B7A' },
+      { name: 'Arena Tostada', hex: '#C2A378' },
+      { name: 'Carbón Suave', hex: '#2D2D2D' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=80',
-      'https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },
   {
     id: '11111111-1111-1111-1111-111111111105',
-    name: 'Vestido Midi Fluido Tencel',
+    name: 'Vestido Ligero Algodón Oliva & Crema',
     description:
-      'Vestido midi de silueta limpia en fibra Tencel sostenible. Tirantes ajustables y caída natural.',
+      'Diseño ligero y respirable de líneas limpias, pensado para días cálidos con caída fluida y detalles botánicos neutros.',
     category: 'Vestidos',
     price: 210000,
     sizes: ['XS', 'S', 'M', 'L'],
     stock_by_size: { XS: 2, S: 4, M: 6, L: 2, XL: 0 },
     total_stock: 14,
     colors: [
-      { name: 'Crema', hex: '#F3EFE6' },
-      { name: 'Salvia', hex: '#9CAF88' },
+      { name: 'Salvia Oscuro', hex: '#6E7A65' },
+      { name: 'Blanco Nube', hex: '#FAF9F6' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1618932260643-eee4a2f652a6?auto=format&fit=crop&w=900&q=80',
       'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },
   {
     id: '11111111-1111-1111-1111-111111111106',
-    name: 'Bolso Tote Lienzo Algodón',
+    name: 'Bolso Tote Estructurado Lienzo',
     description:
-      'Tote bag estructurado en lona gruesa de algodón crudo con bolsillo interior y asas reforzadas.',
+      'Tote bag minimalista en lona gruesa tono arena natural con asas reforzadas y formato ideal para el uso diario.',
     category: 'Accesorios',
     price: 85000,
     sizes: ['M'],
     stock_by_size: { XS: 0, S: 0, M: 15, L: 0, XL: 0 },
     total_stock: 15,
     colors: [
+      { name: 'Arena Natural', hex: '#B99976' },
       { name: 'Crudo', hex: '#EFECE4' },
-      { name: 'Arena', hex: '#D4C5B9' },
     ],
     images: [
-      'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=80',
       'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=900&q=80',
     ],
     is_active: true,
   },

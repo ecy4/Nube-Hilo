@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/formatters';
@@ -8,13 +8,12 @@ export default function ProductCard({ product }) {
 
   const images = product.images?.length
     ? product.images
-    : ['https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=800&q=80'];
+    : ['https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80'];
 
   const sizes = product.sizes?.length ? product.sizes : ['XS', 'S', 'M', 'L', 'XL'];
   const colors = Array.isArray(product.colors) ? product.colors : [];
   const stockBySize = product.stock_by_size || {};
 
-  // Seleccionar la primera talla con stock disponible si existe
   const firstAvailableSize =
     sizes.find((sz) => (stockBySize[sz] ?? 1) > 0) || sizes[0];
 
@@ -45,17 +44,17 @@ export default function ProductCard({ product }) {
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E5E0] bg-white transition-all duration-300 hover:border-[#D4C5B9] hover:shadow-sm">
-      {/* Carrusel de imágenes */}
-      <div className="relative aspect-[4/5] overflow-hidden bg-[#FAF9F6]">
+    <article className="group flex flex-col overflow-hidden rounded-3xl border border-[#E5E5E0]/90 bg-white transition-all duration-300 hover:border-[#D4C5B9] hover:shadow-[0_12px_32px_rgba(45,45,45,0.06)]">
+      {/* Imagen editorial con carrusel limpio */}
+      <div className="relative aspect-[4/5] overflow-hidden bg-[#F5F3EE]">
         <img
           src={images[imageIndex]}
           alt={product.name}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />
 
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#2D2D2D] backdrop-blur-sm">
+        <span className="absolute left-3.5 top-3.5 rounded-full border border-white/50 bg-white/85 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#2D2D2D]/80 backdrop-blur-md">
           {product.category}
         </span>
 
@@ -65,7 +64,7 @@ export default function ProductCard({ product }) {
               type="button"
               onClick={prevImage}
               aria-label="Imagen anterior"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-1.5 text-[#2D2D2D] opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-white"
+              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-[#2D2D2D] opacity-0 shadow-xs backdrop-blur-sm transition-all duration-200 group-hover:opacity-100 hover:bg-white"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -73,11 +72,11 @@ export default function ProductCard({ product }) {
               type="button"
               onClick={nextImage}
               aria-label="Imagen siguiente"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-1.5 text-[#2D2D2D] opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-[#2D2D2D] opacity-0 shadow-xs backdrop-blur-sm transition-all duration-200 group-hover:opacity-100 hover:bg-white"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-white/65 px-2.5 py-1 backdrop-blur-sm">
               {images.map((_, idx) => (
                 <button
                   key={idx}
@@ -85,7 +84,7 @@ export default function ProductCard({ product }) {
                   onClick={() => setImageIndex(idx)}
                   aria-label={`Ver imagen ${idx + 1}`}
                   className={`h-1.5 rounded-full transition-all ${
-                    idx === imageIndex ? 'w-4 bg-[#2D2D2D]' : 'w-1.5 bg-white/80'
+                    idx === imageIndex ? 'w-4 bg-[#2D2D2D]' : 'w-1.5 bg-[#2D2D2D]/30'
                   }`}
                 />
               ))}
@@ -94,11 +93,11 @@ export default function ProductCard({ product }) {
         )}
       </div>
 
-      {/* Información y selectores */}
+      {/* Contenido minimalista */}
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-base font-medium text-[#2D2D2D] leading-snug">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-[15px] font-medium tracking-tight text-[#2D2D2D] leading-snug">
               {product.name}
             </h3>
             <span className="shrink-0 text-sm font-semibold text-[#2D2D2D]">
@@ -106,18 +105,18 @@ export default function ProductCard({ product }) {
             </span>
           </div>
           {product.description && (
-            <p className="mt-1.5 text-xs leading-relaxed text-[#2D2D2D]/65 line-clamp-2">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#2D2D2D]/60 line-clamp-2">
               {product.description}
             </p>
           )}
         </div>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-5 space-y-3.5 border-t border-[#E5E5E0]/70 pt-4">
           {/* Colores */}
           {colors.length > 0 && (
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wider text-[#2D2D2D]/55">
-                Color: <strong className="font-medium text-[#2D2D2D]">{selectedColor}</strong>
+              <span className="text-[11px] text-[#2D2D2D]/55">
+                Tono <span className="font-medium text-[#2D2D2D]">{selectedColor}</span>
               </span>
               <div className="flex items-center gap-1.5">
                 {colors.map((c) => {
@@ -130,9 +129,9 @@ export default function ProductCard({ product }) {
                       type="button"
                       onClick={() => setSelectedColor(colorName)}
                       title={colorName}
-                      className={`h-5 w-5 rounded-full border transition-transform ${
+                      className={`h-4 w-4 rounded-full border transition-all ${
                         active
-                          ? 'scale-110 border-[#2D2D2D] ring-2 ring-[#2D2D2D]/20'
+                          ? 'scale-110 border-[#2D2D2D] ring-2 ring-[#D4C5B9]/70 ring-offset-1'
                           : 'border-[#E5E5E0] hover:scale-105'
                       }`}
                       style={{ backgroundColor: colorHex }}
@@ -145,11 +144,9 @@ export default function ProductCard({ product }) {
 
           {/* Tallas */}
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#2D2D2D]/55">
-              <span className="uppercase tracking-wider">Talla</span>
-              <span>
-                {isOutOfStock ? 'Agotada' : `${currentStock} disponibles`}
-              </span>
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#2D2D2D]/50">
+              <span>Talla</span>
+              <span>{isOutOfStock ? 'Agotada' : `${currentStock} disp.`}</span>
             </div>
             <div className="grid grid-cols-5 gap-1.5">
               {sizes.map((size) => {
@@ -162,12 +159,12 @@ export default function ProductCard({ product }) {
                     type="button"
                     disabled={disabled}
                     onClick={() => setSelectedSize(size)}
-                    className={`rounded-lg border py-1.5 text-xs font-medium transition-all ${
+                    className={`rounded-lg border py-1 text-[11px] font-medium transition-all ${
                       active
-                        ? 'border-[#2D2D2D] bg-[#2D2D2D] text-[#FAF9F6]'
+                        ? 'border-[#2D2D2D] bg-[#2D2D2D]/8 text-[#2D2D2D]'
                         : disabled
-                        ? 'cursor-not-allowed border-[#E5E5E0]/60 bg-[#FAF9F6] text-[#2D2D2D]/30 line-through'
-                        : 'border-[#E5E5E0] bg-white text-[#2D2D2D] hover:border-[#D4C5B9]'
+                        ? 'cursor-not-allowed border-transparent bg-[#FAF9F6] text-[#2D2D2D]/25 line-through'
+                        : 'border-[#E5E5E0] bg-white text-[#2D2D2D]/75 hover:border-[#D4C5B9] hover:text-[#2D2D2D]'
                     }`}
                   >
                     {size}
@@ -177,13 +174,14 @@ export default function ProductCard({ product }) {
             </div>
           </div>
 
+          {/* Botón sutil con hover elegante */}
           <button
             type="button"
             disabled={isOutOfStock}
             onClick={handleAdd}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-4 py-2.5 text-xs font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90 disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/40"
+            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-4 py-2.5 text-xs font-medium text-[#2D2D2D] transition-all duration-200 hover:border-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:border-[#E5E5E0] disabled:bg-[#FAF9F6] disabled:text-[#2D2D2D]/35"
           >
-            <ShoppingBag className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" />
             {isOutOfStock ? 'Sin stock en esta talla' : 'Agregar a la bolsa'}
           </button>
         </div>

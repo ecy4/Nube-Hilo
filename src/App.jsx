@@ -9,6 +9,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AuthPage from './pages/AuthPage';
 import CatalogPage from './pages/CatalogPage';
 import CheckoutPage from './pages/CheckoutPage';
+import NotFoundPage from './pages/NotFoundPage';
 import OrdersPage from './pages/OrdersPage';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<CatalogPage />} />
+                <Route path="/search" element={<CatalogPage autoFocusSearch={true} />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route
@@ -41,6 +43,7 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </main>
 
