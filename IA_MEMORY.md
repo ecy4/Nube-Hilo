@@ -25,7 +25,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - **Pagos desacoplados:**
   - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
 - **Mapas Interactivos (`LocationMap.jsx` y `geocodingService.js`):**
-  - Capa visual **CartoDB Voyager** con marcador personalizado (`#2D2D2D` / `#9CAF88` y sombra suave) e indicador flotante al arrastrar el pin.
+  - Capa base estándar gratuita de **OpenStreetMap** (`tile.openstreetmap.org`, sin API key en Vercel) con filtro CSS suave (`.leaflet-tile-pane`), marcador personalizado (`#2D2D2D` / `#9CAF88`) e indicador flotante al arrastrar el pin.
   - Sincronización bidireccional con **Nominatim (OpenStreetMap)** en `/cuenta?section=direcciones` y `/checkout`:
     - Limpieza automática de prefijos administrativos de Colombia (`Perímetro Urbano `, `Municipio de `, `Distrito Especial de `, `Comuna 14 - `, `Localidad de `) priorizando `neighbourhood` sobre `suburb` cuando es comuna.
     - Buscador autocomplete integrado encima del mapa (`debounce` 400 ms, `countrycodes=co`) junto al botón *"Usar mi ubicación"* (sin tapar la atribución de Leaflet).

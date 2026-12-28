@@ -35,4 +35,9 @@
     font-family: var(--font-sans);
     z-index: 10;
   }
+
+  /* Estilo suave minimalista para tiles de OpenStreetMap acorde a Nube & Hilo */
+  .leaflet-tile-pane {
+    filter: saturate(0.65) contrast(0.95) brightness(1.03);
+  }
 }
