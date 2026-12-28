@@ -112,19 +112,53 @@ async function queryNominatimSingle(queryText, signal) {
   return results[0];
 }
 
+export function parseColombianIntersection(raw = '') {
+  if (typeof raw !== 'string') return '';
+  const expanded = raw
+    .replace(/\b(cra|krr|kr|cr)\.?\b/gi, 'Carrera')
+    .replace(/\b(cll|cl)\.?\b/gi, 'Calle')
+    .replace(/\b(diag|dg)\.?\b/gi, 'Diagonal')
+    .replace(/\b(transv|tv|tr)\.?\b/gi, 'Transversal')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Patrón colombiano: Carrera 48A #111-12 | Carrera 48A #111.12 | Calle 111 #48A-12
+  const match = expanded.match(
+    /^(Carrera|Calle|Diagonal|Transversal)\s+([0-9]+[A-Za-z]?(?:\s+(?:Bis|Sur|Norte|Este|Oeste))?)\s*(?:#|No\.?|Nro\.?|N°)\s*([0-9]+[A-Za-z]?(?:\s+(?:Sur|Norte|Este|Oeste))?)(?:\s*[-–—.\s]\s*[0-9]+)?/i
+  );
+
+  if (!match) return '';
+
+  const primaryTypeRaw = match[1].toLowerCase();
+  const primaryNum = match[2].trim();
+  const crossNum = match[3].trim();
+
+  const typeMap = {
+    carrera: { primary: 'Carrera', cross: 'Calle' },
+    calle: { primary: 'Calle', cross: 'Carrera' },
+    diagonal: { primary: 'Diagonal', cross: 'Transversal' },
+    transversal: { primary: 'Transversal', cross: 'Diagonal' },
+  };
+
+  const pair = typeMap[primaryTypeRaw];
+  if (!pair) return '';
+
+  return `${pair.primary} ${primaryNum} & ${pair.cross} ${crossNum}`;
+}
+
 /**
- * Búsqueda en cascada inteligente para direcciones colombianas (prioriza barrio):
- * 1. Dirección normalizada + Barrio + Ciudad + País (o Dirección + Ciudad si no hay barrio)
- * 2. Si hay Barrio: Barrio + Ciudad + Departamento + País (evita caer en otro extremo de la vía)
- * 3. Solo si NO hay Barrio: Vía principal + Ciudad + País
- * 4. Ciudad + Departamento + País
+ * Búsqueda en cascada inteligente para direcciones colombianas:
+ * 1. Intersección exacta (Vía principal & Vía secundaria, Ciudad, Departamento, Colombia)
+ * 2. Dirección completa normalizada + Barrio + Ciudad + Colombia
+ * 3. Barrio + Ciudad + Departamento + Colombia (aviso de aproximación)
+ * 4. Ciudad + Departamento + Colombia
  */
 export async function forwardGeocodeCascade(
   { addressLine = '', neighborhood = '', city = '', department = '', country = 'Colombia' },
   signal
 ) {
+  const intersection = parseColombianIntersection(addressLine);
   const normAddr = normalizeColombianAddress(addressLine);
-  const mainRoad = extractMainRoad(normAddr);
   const cleanNeigh = String(neighborhood || '').trim();
   const cleanCity = String(city || '').trim();
   const cleanDept = String(department || '').trim();
@@ -132,38 +166,34 @@ export async function forwardGeocodeCascade(
 
   const attempts = [];
 
-  // 1. Dirección exacta incluyendo barrio si está presente
-  if (normAddr && cleanNeigh && (cleanCity || cleanDept)) {
+  // 1. Intersección exacta de vías colombianas (ej. Carrera 48A & Calle 111, Medellín, Antioquia, Colombia)
+  if (intersection && (cleanCity || cleanDept)) {
+    attempts.push({
+      level: 'intersection',
+      zoom: 17,
+      query: [intersection, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
+    });
+  }
+
+  // 2. Dirección completa normalizada + Barrio + Ciudad
+  if (normAddr && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'exact',
       zoom: 17,
       query: [normAddr, cleanNeigh, cleanCity, cleanCountry].filter(Boolean).join(', '),
     });
-  } else if (normAddr && (cleanCity || cleanDept)) {
-    attempts.push({
-      level: 'exact',
-      zoom: 17,
-      query: [normAddr, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
-    });
   }
 
-  // 2. Prioridad al barrio para caer en la zona correcta de la ciudad
+  // 3. Respaldo por barrio
   if (cleanNeigh && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'neighborhood',
       zoom: 15,
       query: [cleanNeigh, cleanCity, cleanDept, cleanCountry].filter(Boolean).join(', '),
     });
-  } else if (mainRoad && cleanCity) {
-    // 3. Solo si no hay barrio, buscar la vía principal + ciudad
-    attempts.push({
-      level: 'street',
-      zoom: 15,
-      query: [mainRoad, cleanCity, cleanCountry].filter(Boolean).join(', '),
-    });
   }
 
-  // 4. Fallback final a ciudad + departamento
+  // 4. Respaldo final por ciudad
   if (cleanCity) {
     attempts.push({
       level: 'city',

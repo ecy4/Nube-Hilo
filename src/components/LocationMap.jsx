@@ -131,7 +131,7 @@ export default function LocationMap({
   }, []);
 
   const triggerReverseGeocode = useCallback(
-    (lat, lng, immediate = false) => {
+    (lat, lng, { immediate = false, source = 'pin' } = {}) => {
       if (!onAddressResolved) return;
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -144,7 +144,7 @@ export default function LocationMap({
         setMapNotice('');
         try {
           const resolved = await reverseGeocode(lat, lng, controller.signal);
-          onAddressResolved(resolved);
+          onAddressResolved(resolved, { source });
         } catch (err) {
           if (err?.name !== 'AbortError') {
             setMapNotice('Ubicación marcada en el mapa. Puedes ajustar los campos manualmente.');
@@ -167,7 +167,7 @@ export default function LocationMap({
     (lat, lng) => {
       setMapNotice('');
       if (onChange) onChange(lat, lng);
-      triggerReverseGeocode(lat, lng, false);
+      triggerReverseGeocode(lat, lng, { immediate: false, source: 'pin' });
     },
     [onChange, triggerReverseGeocode]
   );
@@ -216,7 +216,7 @@ export default function LocationMap({
         setInternalZoom(hit.zoom || 16);
         if (onChange) onChange(hit.lat, hit.lng);
         if (onAddressResolved && hit.resolvedAddress) {
-          onAddressResolved(hit.resolvedAddress);
+          onAddressResolved(hit.resolvedAddress, { source: 'search' });
         }
       } else {
         setMapNotice('No encontramos esa dirección. Intenta añadir la ciudad o arrastra el pin.');
@@ -234,7 +234,7 @@ export default function LocationMap({
     setMapNotice('');
     if (onChange) onChange(item.lat, item.lng);
     if (onAddressResolved && item.resolvedAddress) {
-      onAddressResolved(item.resolvedAddress);
+      onAddressResolved(item.resolvedAddress, { source: 'search' });
     }
   }
 
@@ -252,7 +252,7 @@ export default function LocationMap({
         setInternalZoom(16);
         setLocatingGps(false);
         if (onChange) onChange(lat, lng);
-        triggerReverseGeocode(lat, lng, true);
+        triggerReverseGeocode(lat, lng, { immediate: true, source: 'gps' });
       },
       (err) => {
         setLocatingGps(false);
@@ -367,7 +367,10 @@ export default function LocationMap({
         <MapContainer
           center={position}
           zoom={15}
-          scrollWheelZoom={false}
+          scrollWheelZoom={true}
+          doubleClickZoom={true}
+          zoomSnap={0.5}
+          wheelPxPerZoomLevel={60}
           className="h-full min-h-[inherit] w-full"
         >
           <TileLayer

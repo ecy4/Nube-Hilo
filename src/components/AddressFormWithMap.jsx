@@ -81,11 +81,11 @@ export default function AddressFormWithMap({
 
           if (result.level === 'neighborhood' && result.fallbackNeighborhood) {
             setCascadeNotice(
-              `Ubicado en ${result.fallbackNeighborhood}. Arrastra el pin a tu dirección exacta.`
+              'Ubicación aproximada en el barrio, arrastra el pin al punto exacto.'
             );
           } else if (result.level === 'city' && result.fallbackCity) {
             setCascadeNotice(
-              `Ubicado en ${result.fallbackCity}. Arrastra el pin a tu dirección exacta.`
+              `Ubicación aproximada en ${result.fallbackCity}, arrastra el pin al punto exacto.`
             );
           }
         } catch (err) {
@@ -148,20 +148,28 @@ export default function AddressFormWithMap({
   );
 
   const handleAddressResolved = useCallback(
-    (resolved) => {
+    (resolved, { source = 'pin' } = {}) => {
       setCascadeNotice('');
       const matchedDept =
         matchColombiaDepartment(resolved.department, resolved.city) || value.department;
       const matchedCity =
         matchColombiaCity(matchedDept, resolved.city) || value.city;
 
+      // Al arrastrar el pin manualmente, NO sobrescribir la dirección exacta que el usuario ya escribió
+      const keepTypedAddress = source === 'pin' && Boolean(value.addressLine?.trim());
+
       onChange({
         ...value,
         country: 'Colombia',
         department: matchedDept,
         city: matchedCity,
-        neighborhood: resolved.neighborhood || value.neighborhood,
-        addressLine: resolved.addressLine || value.addressLine,
+        neighborhood:
+          source === 'pin' && value.neighborhood?.trim()
+            ? value.neighborhood
+            : resolved.neighborhood || value.neighborhood,
+        addressLine: keepTypedAddress
+          ? value.addressLine
+          : resolved.addressLine || value.addressLine,
       });
     },
     [onChange, value]
