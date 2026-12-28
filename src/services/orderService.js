@@ -1,10 +1,12 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { sanitizeText } from '../utils/security';
 
 export async function createOrder({
   customerName,
   customerEmail,
   shippingAddress,
-  paymentResult,
+  paymentProvider = 'mock',
+  paymentReference = '',
   items,
 }) {
   if (!isSupabaseConfigured || !supabase) {
@@ -13,26 +15,33 @@ export async function createOrder({
     );
   }
 
+  const lat = Number(shippingAddress.latitude);
+  const lng = Number(shippingAddress.longitude);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new Error('Las coordenadas de envío no son válidas. Ajusta el pin en el mapa.');
+  }
+
+  // Nota de seguridad: el frontend NO envía precios, totales ni payment_status.
+  // El RPC create_order recalcula precios reales desde public.products y crea la orden en 'pending'.
   const rpcPayload = {
-    p_customer_name: customerName,
-    p_customer_email: customerEmail,
-    p_country: shippingAddress.country,
-    p_department: shippingAddress.department,
-    p_city: shippingAddress.city,
-    p_neighborhood: shippingAddress.neighborhood,
-    p_address_line: shippingAddress.addressLine,
-    p_address_details: shippingAddress.addressDetails || '',
-    p_contact_phone: shippingAddress.contactPhone,
-    p_latitude: Number(shippingAddress.latitude),
-    p_longitude: Number(shippingAddress.longitude),
-    p_payment_provider: paymentResult.provider,
-    p_payment_status: paymentResult.status,
-    p_payment_reference: paymentResult.reference,
+    p_customer_name: sanitizeText(customerName, 120),
+    p_customer_email: sanitizeText(customerEmail, 160),
+    p_country: sanitizeText(shippingAddress.country, 80),
+    p_department: sanitizeText(shippingAddress.department, 80),
+    p_city: sanitizeText(shippingAddress.city, 80),
+    p_neighborhood: sanitizeText(shippingAddress.neighborhood, 100),
+    p_address_line: sanitizeText(shippingAddress.addressLine, 180),
+    p_address_details: sanitizeText(shippingAddress.addressDetails || '', 250),
+    p_contact_phone: sanitizeText(shippingAddress.contactPhone, 30),
+    p_latitude: lat,
+    p_longitude: lng,
+    p_payment_provider: sanitizeText(paymentProvider, 30),
+    p_payment_reference: sanitizeText(paymentReference, 120),
     p_items: items.map((item) => ({
       product_id: item.productId,
-      size: item.size,
-      color: item.color,
-      quantity: item.quantity,
+      size: sanitizeText(item.size, 10),
+      color: sanitizeText(item.color || '', 60),
+      quantity: Math.max(1, Math.min(50, Number(item.quantity) || 1)),
     })),
   };
 

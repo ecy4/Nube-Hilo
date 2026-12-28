@@ -2,6 +2,7 @@ import { Plus, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { AVAILABLE_SIZES, PRODUCT_CATEGORIES } from '../../data/mockProducts';
 import { uploadProductImages } from '../../services/productService';
+import { getFriendlyErrorMessage } from '../../utils/security';
 
 const DEFAULT_STOCK = { XS: 0, S: 5, M: 5, L: 5, XL: 0 };
 
@@ -53,7 +54,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
       const urls = await uploadProductImages(files);
       setImages((prev) => [...prev, ...urls]);
     } catch (err) {
-      setError(`Error subiendo imágenes: ${err.message}`);
+      setError(getFriendlyErrorMessage(err, 'No se pudieron subir las imágenes.'));
     } finally {
       setUploading(false);
     }
@@ -86,7 +87,7 @@ export default function ProductFormModal({ product, onClose, onSave }) {
       );
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la prenda.');
+      setError(getFriendlyErrorMessage(err, 'No se pudo guardar la prenda.'));
     } finally {
       setSaving(false);
     }

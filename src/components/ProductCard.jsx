@@ -2,12 +2,16 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/formatters';
+import { sanitizeImageUrl } from '../utils/security';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
 
-  const images = product.images?.length
-    ? product.images
+  const rawImages = Array.isArray(product.images)
+    ? product.images.map((url) => sanitizeImageUrl(url)).filter(Boolean)
+    : [];
+  const images = rawImages.length
+    ? rawImages
     : ['https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80'];
 
   const sizes = product.sizes?.length ? product.sizes : ['XS', 'S', 'M', 'L', 'XL'];

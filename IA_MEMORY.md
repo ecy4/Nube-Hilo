@@ -58,7 +58,21 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Autenticación e Historial de pedidos del cliente
 - [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
 
-## 6. Próximos Pasos (Configuración del usuario)
+## 6. Auditoría AppSec y Endurecimiento (Completado)
+- **RLS y RPC (`supabase/schema.sql`):**
+  - `public.create_order` ya no acepta `p_payment_status` del cliente; siempre inserta órdenes en `'pending'` (confirmación `'paid'` reservada para webhooks verificados en servidor/Edge Function con `service_role`).
+  - Agrupación de ítems por `(product_id, size, color)` con bloqueo `FOR UPDATE` ordenado para impedir bypass de stock con ítems duplicados y prevenir deadlocks.
+  - Trigger `private.prevent_role_escalation` en `public.profiles` para impedir escalación de rol sin recursión RLS.
+  - Permisos explícitos (`REVOKE ALL` / `GRANT`) en esquema `private`, `private.is_admin()` y `public.handle_new_user()`.
+  - Restricciones `CHECK` en coordenadas (`latitude`/`longitude`), longitudes de texto y límites en el bucket `product-images` (`5 MB`, `image/jpeg`, `image/png`, `image/webp`, `image/avif`, bloqueando SVG).
+- **Frontend y Validación (`src/utils/security.js`):**
+  - Prevención de *Open Redirect* en `AuthPage.jsx` (`sanitizeRedirectPath`).
+  - Validación de archivos en `productService.js` (`validateImageFile`) y sanitización de URLs de imagen (`sanitizeImageUrl`) y texto (`sanitizeText`).
+  - Alias protegidos `/perfil` y `/historial` además de `/mis-pedidos` en `App.jsx`.
+  - Manejo de errores sanitizado (`getFriendlyErrorMessage`), eliminando `alert()` y `console.error` crudos en producción.
+  - Limpieza de warnings de `oxlint` (pureza de render y efectos).
+
+## 7. Próximos Pasos (Configuración del usuario)
 1. Crear proyecto en Supabase y ejecutar `supabase/schema.sql`.
 2. Copiar `.env.example` a `.env` con las credenciales reales.
 3. Promover el usuario administrador en `public.profiles`.

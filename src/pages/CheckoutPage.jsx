@@ -5,8 +5,9 @@ import LocationMap from '../components/LocationMap';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { createOrder } from '../services/orderService';
-import { getPaymentConfig, processPayment } from '../services/paymentService';
+import { getPaymentConfig, initiatePayment } from '../services/paymentService';
 import { formatPrice } from '../utils/formatters';
+import { getFriendlyErrorMessage } from '../utils/security';
 
 const CITY_COORDS = {
   Bogotá: [4.711, -74.0721],
@@ -40,6 +41,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [paymentMessage, setPaymentMessage] = useState('');
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -71,27 +73,39 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (form.contactPhone.trim().length < 7) {
+      setError('Ingresa un número de teléfono de contacto válido.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const paymentResult = await processPayment({
-        amount: total,
+      // Paso 1: Crear orden en servidor (recalcula precios reales y bloquea stock, estado inicial 'pending')
+      const order = await createOrder({
+        customerName: form.customerName,
+        customerEmail: form.customerEmail || user.email,
+        shippingAddress: form,
+        paymentProvider: paymentConfig.provider,
+        paymentReference: `INIT-${Date.now()}`,
+        items,
+      });
+
+      // Paso 2: Iniciar flujo de pago usando el total verificado por el servidor
+      const paymentResult = await initiatePayment({
+        orderNumber: order.order_number,
+        serverVerifiedAmount: order.total,
         customerEmail: form.customerEmail || user.email,
         customerName: form.customerName,
         simulatedOutcome,
       });
 
-      const order = await createOrder({
-        customerName: form.customerName,
-        customerEmail: form.customerEmail || user.email,
-        shippingAddress: form,
-        paymentResult,
-        items,
-      });
-
       clearCart();
+      setPaymentMessage(paymentResult.message);
       setCompletedOrder(order);
     } catch (err) {
-      setError(err.message || 'Ocurrió un error al procesar tu pedido.');
+      setError(
+        getFriendlyErrorMessage(err, 'No pudimos procesar tu pedido. Verifica tus datos e intenta de nuevo.')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -109,22 +123,25 @@ export default function CheckoutPage() {
           </h1>
           <p className="mt-2 text-sm text-[#2D2D2D]/70">
             Tu pedido <strong className="text-[#2D2D2D]">{completedOrder.order_number}</strong> ha
-            sido registrado correctamente.
+            sido registrado con precios verificados en el servidor.
           </p>
+          {paymentMessage && (
+            <p className="mt-2 text-xs text-[#2D2D2D]/60">{paymentMessage}</p>
+          )}
           <div className="mt-6 rounded-2xl bg-[#FAF9F6] p-4 text-left text-xs text-[#2D2D2D]/80 space-y-1.5">
             <p>
               <strong>Estado del envío:</strong> {completedOrder.status}
             </p>
             <p>
-              <strong>Estado del pago:</strong>{' '}
-              {completedOrder.payment_status === 'paid' ? 'Pagado' : 'Pendiente'}
+              <strong>Estado del pago en BD:</strong>{' '}
+              {completedOrder.payment_status === 'paid' ? 'Pagado' : 'Pendiente de confirmación'}
             </p>
             <p>
               <strong>Dirección:</strong> {completedOrder.address_line}, {completedOrder.neighborhood},{' '}
               {completedOrder.city}
             </p>
             <p>
-              <strong>Total:</strong> {formatPrice(completedOrder.total)}
+              <strong>Total verificado:</strong> {formatPrice(completedOrder.total)}
             </p>
           </div>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -206,6 +223,8 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   required
+                  minLength={2}
+                  maxLength={120}
                   name="customerName"
                   value={form.customerName}
                   onChange={handleChange}
@@ -220,6 +239,8 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   required
+                  minLength={7}
+                  maxLength={30}
                   name="contactPhone"
                   value={form.contactPhone}
                   onChange={handleChange}
@@ -232,6 +253,8 @@ export default function CheckoutPage() {
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">País</label>
                 <input
                   required
+                  minLength={2}
+                  maxLength={80}
                   name="country"
                   value={form.country}
                   onChange={handleChange}
@@ -245,6 +268,8 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   required
+                  minLength={2}
+                  maxLength={80}
                   name="department"
                   value={form.department}
                   onChange={handleChange}
@@ -257,6 +282,8 @@ export default function CheckoutPage() {
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">Ciudad</label>
                 <input
                   required
+                  minLength={2}
+                  maxLength={80}
                   name="city"
                   list="ciudades-principales"
                   value={form.city}
@@ -275,6 +302,8 @@ export default function CheckoutPage() {
                 <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">Barrio</label>
                 <input
                   required
+                  minLength={2}
+                  maxLength={100}
                   name="neighborhood"
                   value={form.neighborhood}
                   onChange={handleChange}
@@ -289,6 +318,8 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   required
+                  minLength={4}
+                  maxLength={180}
                   name="addressLine"
                   value={form.addressLine}
                   onChange={handleChange}
@@ -302,6 +333,7 @@ export default function CheckoutPage() {
                   Detalles adicionales (apto, torre, indicaciones de portería)
                 </label>
                 <input
+                  maxLength={250}
                   name="addressDetails"
                   value={form.addressDetails}
                   onChange={handleChange}
@@ -354,9 +386,9 @@ export default function CheckoutPage() {
                   className="mt-1 accent-[#2D2D2D]"
                 />
                 <div>
-                  <p className="text-sm font-medium text-[#2D2D2D]">Pago Inmediato (Paid)</p>
+                  <p className="text-sm font-medium text-[#2D2D2D]">Pago en línea (Simulado)</p>
                   <p className="text-xs text-[#2D2D2D]/60">
-                    Simula aprobación instantánea con tarjeta o PSE.
+                    Crea la orden verificada y dispara el flujo de pago en línea.
                   </p>
                 </div>
               </label>
@@ -377,9 +409,9 @@ export default function CheckoutPage() {
                   className="mt-1 accent-[#2D2D2D]"
                 />
                 <div>
-                  <p className="text-sm font-medium text-[#2D2D2D]">Pago Pendiente (Pending)</p>
+                  <p className="text-sm font-medium text-[#2D2D2D]">Pago Pendiente</p>
                   <p className="text-xs text-[#2D2D2D]/60">
-                    Simula pago en efectivo / corresponsal pendiente.
+                    Registra el pedido en espera de confirmación de pago.
                   </p>
                 </div>
               </label>
@@ -415,7 +447,7 @@ export default function CheckoutPage() {
 
             <div className="mt-4 space-y-2 border-t border-[#E5E5E0] pt-4 text-sm">
               <div className="flex justify-between text-[#2D2D2D]/70">
-                <span>Subtotal</span>
+                <span>Subtotal estimado</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-[#2D2D2D]/70">
@@ -423,7 +455,7 @@ export default function CheckoutPage() {
                 <span>{shippingCost === 0 ? 'Gratis' : formatPrice(shippingCost)}</span>
               </div>
               <div className="flex justify-between border-t border-[#E5E5E0] pt-3 text-base font-semibold text-[#2D2D2D]">
-                <span>Total a pagar</span>
+                <span>Total estimado</span>
                 <span>{formatPrice(total)}</span>
               </div>
             </div>
@@ -440,7 +472,7 @@ export default function CheckoutPage() {
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#2D2D2D] px-6 py-3.5 text-sm font-medium text-[#FAF9F6] transition-all hover:bg-[#2D2D2D]/90 disabled:cursor-not-allowed disabled:bg-[#E5E5E0] disabled:text-[#2D2D2D]/45"
             >
               <ShieldCheck className="h-4 w-4" />
-              {submitting ? 'Procesando pedido...' : 'Confirmar y Pagar'}
+              {submitting ? 'Validando y procesando...' : 'Confirmar y Pagar'}
             </button>
           </div>
         </div>

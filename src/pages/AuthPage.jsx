@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { getFriendlyErrorMessage, sanitizeRedirectPath } from '../utils/security';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -16,7 +17,7 @@ export default function AuthPage() {
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/';
+  const redirectTo = sanitizeRedirectPath(searchParams.get('redirect'), '/');
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -40,7 +41,7 @@ export default function AuthPage() {
         }
       }
     } catch (err) {
-      setError(err.message || 'No pudimos completar la autenticación.');
+      setError(getFriendlyErrorMessage(err, 'No pudimos completar la autenticación.'));
     } finally {
       setSubmitting(false);
     }

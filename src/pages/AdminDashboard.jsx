@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   AlertTriangle,
   BarChart3,
   DollarSign,
@@ -23,6 +24,7 @@ import {
   updateProduct,
 } from '../services/productService';
 import { formatDate, formatPrice, ORDER_STATUS_STYLES } from '../utils/formatters';
+import { getFriendlyErrorMessage, sanitizeImageUrl } from '../utils/security';
 
 const ORDER_STATUSES = ['Pendiente', 'En preparación', 'Enviado', 'Entregado', 'Cancelado'];
 
@@ -42,13 +44,15 @@ export default function AdminDashboard() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
+  const [nowTimestamp] = useState(() => Date.now());
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedOrderForMap, setSelectedOrderForMap] = useState(null);
 
-  async function loadDashboardData() {
-    setLoading(true);
+  async function refreshDashboardData() {
+    setActionError('');
     try {
       const [{ data: prodList }, orderList] = await Promise.all([
         getProducts({ includeInactive: true }),
@@ -57,14 +61,34 @@ export default function AdminDashboard() {
       setProducts(prodList);
       setOrders(orderList);
     } catch (err) {
-      console.error('Error cargando dashboard:', err);
-    } finally {
-      setLoading(false);
+      setActionError(
+        getFriendlyErrorMessage(err, 'No pudimos cargar los datos del panel.')
+      );
     }
   }
 
   useEffect(() => {
-    loadDashboardData();
+    let active = true;
+    Promise.all([getProducts({ includeInactive: true }), getAllOrders()])
+      .then(([{ data: prodList }, orderList]) => {
+        if (!active) return;
+        setProducts(prodList);
+        setOrders(orderList);
+      })
+      .catch((err) => {
+        if (active) {
+          setActionError(
+            getFriendlyErrorMessage(err, 'No pudimos cargar los datos del panel.')
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // KPIs
@@ -72,7 +96,7 @@ export default function AdminDashboard() {
     const validOrders = orders.filter((o) => o.status !== 'Cancelado');
     const totalSales = validOrders.reduce((acc, o) => acc + Number(o.total || 0), 0);
 
-    const now = new Date();
+    const now = new Date(nowTimestamp);
     const monthOrders = validOrders.filter((o) => {
       const d = new Date(o.created_at);
       return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
@@ -82,13 +106,13 @@ export default function AdminDashboard() {
     const lowStockProducts = products.filter((p) => (p.total_stock ?? 0) <= 5).length;
 
     return { totalSales, monthOrders, activeProducts, lowStockProducts };
-  }, [orders, products]);
+  }, [orders, products, nowTimestamp]);
 
   // Datos para gráfico sencillo de ingresos recientes (últimos 7 días)
   const revenueSeries = useMemo(() => {
     const days = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
+      const d = new Date(nowTimestamp);
       d.setDate(d.getDate() - i);
       const key = d.toISOString().slice(0, 10);
       const label = d.toLocaleDateString('es-CO', { weekday: 'short' });
@@ -99,7 +123,7 @@ export default function AdminDashboard() {
     }
     const max = Math.max(...days.map((d) => d.total), 1);
     return days.map((d) => ({ ...d, heightPct: Math.max((d.total / max) * 100, 6) }));
-  }, [orders]);
+  }, [orders, nowTimestamp]);
 
   async function handleSaveProduct(payload, id) {
     if (id) {
@@ -107,34 +131,37 @@ export default function AdminDashboard() {
     } else {
       await createProduct(payload);
     }
-    await loadDashboardData();
+    await refreshDashboardData();
   }
 
   async function handleToggleActive(product) {
+    setActionError('');
     try {
       await updateProduct(product.id, { is_active: !product.is_active });
-      await loadDashboardData();
+      await refreshDashboardData();
     } catch (err) {
-      alert(err.message);
+      setActionError(getFriendlyErrorMessage(err, 'No se pudo cambiar la visibilidad de la prenda.'));
     }
   }
 
   async function handleDeleteProduct(id) {
     if (!window.confirm('¿Eliminar esta prenda permanentemente?')) return;
+    setActionError('');
     try {
       await deleteProduct(id);
-      await loadDashboardData();
+      await refreshDashboardData();
     } catch (err) {
-      alert(err.message);
+      setActionError(getFriendlyErrorMessage(err, 'No se pudo eliminar la prenda.'));
     }
   }
 
   async function handleOrderStatusChange(orderId, newStatus) {
+    setActionError('');
     try {
       const updated = await updateOrderStatus(orderId, newStatus);
       setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
     } catch (err) {
-      alert(`No se pudo actualizar el estado: ${err.message}`);
+      setActionError(getFriendlyErrorMessage(err, 'No se pudo actualizar el estado del pedido.'));
     }
   }
 
@@ -173,6 +200,22 @@ export default function AdminDashboard() {
           ))}
         </div>
       </div>
+
+      {actionError && (
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="font-medium underline"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -296,7 +339,10 @@ export default function AdminDashboard() {
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <img
-                              src={product.images?.[0] || 'https://via.placeholder.com/60x80'}
+                              src={sanitizeImageUrl(
+                                product.images?.[0],
+                                'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=160&q=70'
+                              )}
                               alt={product.name}
                               className="h-12 w-10 rounded-lg object-cover bg-[#FAF9F6]"
                             />
