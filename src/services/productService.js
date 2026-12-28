@@ -1,6 +1,6 @@
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { sanitizeImageUrl, sanitizeText, validateImageFile } from '../utils/security';
+import { isValidUuid, sanitizeImageUrl, sanitizeText, validateImageFile } from '../utils/security';
 
 function sanitizeProductPayload(payload) {
   const cleaned = { ...payload };
@@ -45,6 +45,44 @@ export async function getProducts({ includeInactive = false } = {}) {
   }
 
   return { data, source: 'supabase' };
+}
+
+export async function getProductById(id) {
+  if (!id || typeof id !== 'string') {
+    return { data: null, source: 'mock' };
+  }
+
+  const trimmed = id.trim();
+
+  // Si Supabase está configurado y el id es UUID válido, consultar primero allí
+  if (isSupabaseConfigured && supabase && isValidUuid(trimmed)) {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', trimmed)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (!error && data) {
+      return { data, source: 'supabase' };
+    }
+  }
+
+  // Fallback a catálogo demo local (soporta id o slug)
+  const mockMatch = MOCK_PRODUCTS.find(
+    (p) => p.id === trimmed || (p.slug && p.slug === trimmed)
+  );
+  return { data: mockMatch || null, source: 'mock' };
+}
+
+export async function getRelatedProducts(category, excludeId, limit = 3) {
+  const { data } = await getProducts();
+  const sameCategory = data.filter((p) => p.id !== excludeId && p.category === category);
+  if (sameCategory.length >= limit) {
+    return sameCategory.slice(0, limit);
+  }
+  const others = data.filter((p) => p.id !== excludeId && p.category !== category);
+  return [...sameCategory, ...others].slice(0, limit);
 }
 
 export async function createProduct(payload) {

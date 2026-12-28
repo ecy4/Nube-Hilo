@@ -137,3 +137,76 @@ export const MOCK_PRODUCTS = [
     is_active: true,
   },
 ];
+
+export const PRODUCT_CARE_DEFAULTS = {
+  Camisas: {
+    composition: '70% Lino orgánico certificado, 30% Algodón peinado.',
+    fit: 'Corte relajado con hombros ligeramente caídos. Si prefieres un calce más ceñido, elige una talla menos.',
+    care: 'Lavar a máquina en ciclo delicado con agua fría (máx. 30°C). Secar a la sombra y planchar a temperatura media.',
+  },
+  Pantalones: {
+    composition: '96% Algodón peinado de gramaje medio, 4% Elastano natural.',
+    fit: 'Tiro medio-alto con pierna recta limpia. Calce fiel a la talla habitual.',
+    care: 'Lavar del revés con colores similares en agua fría. No usar blanqueador. Secar colgado.',
+  },
+  Tejidos: {
+    composition: '100% Algodón orgánico hilado de punto suave.',
+    fit: 'Silueta cómoda y ligeramente holgada ideal para usar sola o sobre camisa.',
+    care: 'Lavar a mano o en bolsa protectora en ciclo suave. Secar en plano para conservar la forma.',
+  },
+  Abrigos: {
+    composition: '65% Algodón estructurado repelente al agua, 35% Viscosa suave.',
+    fit: 'Corte amplio pensado para superponer capas y tejidos debajo.',
+    care: 'Limpieza en seco recomendada o lavado suave en frío. Colgar en gancho ancho.',
+  },
+  Vestidos: {
+    composition: '80% Fibra Tencel Lyocell, 20% Lino natural.',
+    fit: 'Caída fluida que acompaña el movimiento sin marcar en exceso.',
+    care: 'Lavar en ciclo delicado con agua fría. Vaporizar en vertical para eliminar arrugas.',
+  },
+  Accesorios: {
+    composition: '100% Lona gruesa de algodón crudo sin blanquear (380 g/m²).',
+    fit: 'Formato amplio con asas reforzadas para llevar al hombro o en mano.',
+    care: 'Limpiar manchas puntuales con paño húmedo y jabón neutro. Secar al aire.',
+  },
+};
+
+export const MOCK_REVIEWS = {
+  '11111111-1111-1111-1111-111111111101': [
+    {
+      id: 'rev-demo-1',
+      product_id: '11111111-1111-1111-1111-111111111101',
+      user_id: 'demo-user-1',
+      author_name: 'Valentina M.',
+      rating: 5,
+      size_bought: 'M',
+      comment:
+        'La textura del lino es súper suave y fresca. El tono Arena combina absolutamente con todo en mi clóset.',
+      created_at: '2026-12-18T15:30:00Z',
+    },
+    {
+      id: 'rev-demo-2',
+      product_id: '11111111-1111-1111-1111-111111111101',
+      user_id: 'demo-user-2',
+      author_name: 'Santiago R.',
+      rating: 4,
+      size_bought: 'L',
+      comment:
+        'Excelente caída y costuras muy limpias. Recomiendo seguir la guía de tallas porque el corte es relajado.',
+      created_at: '2026-12-10T11:15:00Z',
+    },
+  ],
+  '11111111-1111-1111-1111-111111111104': [
+    {
+      id: 'rev-demo-3',
+      product_id: '11111111-1111-1111-1111-111111111104',
+      user_id: 'demo-user-3',
+      author_name: 'Camila P.',
+      rating: 5,
+      size_bought: 'S',
+      comment:
+        'Se siente como una prenda de boutique editorial. El color arena tostada es idéntico a las fotos.',
+      created_at: '2026-12-14T18:05:00Z',
+    },
+  ],
+};

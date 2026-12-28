@@ -11,6 +11,7 @@ import CatalogPage from './pages/CatalogPage';
 import CheckoutPage from './pages/CheckoutPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OrdersPage from './pages/OrdersPage';
+import ProductDetailPage from './pages/ProductDetailPage';
 
 export default function App() {
   return (
@@ -25,6 +26,8 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<CatalogPage />} />
                 <Route path="/search" element={<CatalogPage autoFocusSearch={true} />} />
+                <Route path="/producto/:id" element={<ProductDetailPage />} />
+                <Route path="/prenda/:id" element={<ProductDetailPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route

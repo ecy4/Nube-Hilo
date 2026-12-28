@@ -38,10 +38,12 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - `src/lib/supabase.js` — Cliente Supabase y bandera `isSupabaseConfigured`.
 - `src/context/AuthContext.jsx` — Sesión, perfil, `isAdmin`, `signIn`, `signUp`, `signOut`.
 - `src/context/CartContext.jsx` — Carrito persistente en `localStorage`, drawer y cálculo de envío.
-- `src/services/productService.js` — Lectura de catálogo, CRUD admin y subida de imágenes a Storage (`product-images`).
+- `src/services/productService.js` — Lectura de catálogo, `getProductById`, `getRelatedProducts`, CRUD admin y subida de imágenes a Storage (`product-images`).
+- `src/services/reviewService.js` — Lectura, creación y borrado de reseñas en `product_reviews` (con fallback demo local y validación UUID/sanitización).
 - `src/services/orderService.js` — Creación de órdenes vía RPC `create_order`, historial y actualización de estado.
 - `src/services/paymentService.js` — Pasarela desacoplada (`mock`, `wompi`, `mercadopago`, `stripe`).
 - `src/pages/CatalogPage.jsx` — Hero editorial dividido, buscador, filtros sincronizados con URL y grid con `ProductCard` estilizado.
+- `src/pages/ProductDetailPage.jsx` — Vista dedicada (`/producto/:id` y `/prenda/:id`) con galería 3:4, guía de tallas (`SizeGuideModal`), acordeones de cuidados/envíos, prendas relacionadas y reseñas (`ProductReviews`).
 - `src/pages/NotFoundPage.jsx` — Página 404 minimalista con retorno al inicio y acceso a `/search`.
 - `src/pages/CheckoutPage.jsx` — Formulario de dirección detallada, mapa interactivo y pago.
 - `src/pages/AuthPage.jsx` — Registro e inicio de sesión con Supabase Auth.
@@ -57,6 +59,7 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Checkout, `paymentService.js` y mapa interactivo Leaflet
 - [x] Autenticación e Historial de pedidos del cliente
 - [x] Panel Admin (`/admin`): KPIs, gráfico, CRUD con Storage y gestión de pedidos
+- [x] Vista de Detalle de Prenda (`/producto/:id`), Guía de Tallas, Prendas Relacionadas y Reseñas (`public.product_reviews` con RLS)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
 - **RLS y RPC (`supabase/schema.sql`):**

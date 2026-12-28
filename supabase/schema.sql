@@ -456,6 +456,52 @@ CREATE POLICY "Customers view own order items and admins view all"
   );
 
 -- ============================================================================
+-- 7B. Tabla de Reseñas y Comentarios de Prendas (product_reviews)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.product_reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  author_name text NOT NULL CHECK (char_length(trim(author_name)) BETWEEN 2 AND 80),
+  rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  size_bought text CHECK (size_bought IS NULL OR size_bought IN ('XS', 'S', 'M', 'L', 'XL')),
+  comment text NOT NULL CHECK (char_length(trim(comment)) BETWEEN 5 AND 1000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_reviews_product_created
+  ON public.product_reviews (product_id, created_at DESC);
+
+ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Anyone can view product reviews" ON public.product_reviews;
+CREATE POLICY "Anyone can view product reviews"
+  ON public.product_reviews FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can insert own reviews" ON public.product_reviews;
+CREATE POLICY "Authenticated users can insert own reviews"
+  ON public.product_reviews FOR INSERT
+  TO authenticated
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "Authors or admins can update reviews" ON public.product_reviews;
+CREATE POLICY "Authors or admins can update reviews"
+  ON public.product_reviews FOR UPDATE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id OR private.is_admin())
+  WITH CHECK ((SELECT auth.uid()) = user_id OR private.is_admin());
+
+DROP POLICY IF EXISTS "Authors or admins can delete reviews" ON public.product_reviews;
+CREATE POLICY "Authors or admins can delete reviews"
+  ON public.product_reviews FOR DELETE
+  TO authenticated
+  USING ((SELECT auth.uid()) = user_id OR private.is_admin());
+
+-- ============================================================================
 -- 8. Supabase Storage: Bucket 'product-images' (restringido a imágenes seguras <= 5MB)
 -- ============================================================================
 

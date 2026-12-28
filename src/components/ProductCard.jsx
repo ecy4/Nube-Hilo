@@ -1,11 +1,15 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/formatters';
 import { sanitizeImageUrl } from '../utils/security';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const navigate = useNavigate();
+
+  const detailPath = `/producto/${product.id}`;
 
   const rawImages = Array.isArray(product.images)
     ? product.images.map((url) => sanitizeImageUrl(url)).filter(Boolean)
@@ -28,6 +32,10 @@ export default function ProductCard({ product }) {
   const currentStock = stockBySize[selectedSize] ?? product.total_stock ?? 10;
   const isOutOfStock = currentStock <= 0;
 
+  function openDetail() {
+    navigate(detailPath);
+  }
+
   function prevImage(e) {
     e.stopPropagation();
     setImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
@@ -38,7 +46,8 @@ export default function ProductCard({ product }) {
     setImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
   }
 
-  function handleAdd() {
+  function handleAdd(e) {
+    e.stopPropagation();
     if (isOutOfStock) return;
     addToCart(product, {
       size: selectedSize,
@@ -48,7 +57,10 @@ export default function ProductCard({ product }) {
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-[#E5E5E0]/90 bg-white transition-all duration-300 hover:border-[#D4C5B9] hover:shadow-[0_12px_32px_rgba(45,45,45,0.06)]">
+    <article
+      onClick={openDetail}
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-[#E5E5E0]/90 bg-white transition-all duration-300 hover:border-[#D4C5B9] hover:shadow-[0_12px_32px_rgba(45,45,45,0.06)]"
+    >
       {/* Imagen editorial con carrusel limpio */}
       <div className="relative aspect-[4/5] overflow-hidden bg-[#F5F3EE]">
         <img
@@ -80,12 +92,18 @@ export default function ProductCard({ product }) {
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-white/65 px-2.5 py-1 backdrop-blur-sm">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-white/65 px-2.5 py-1 backdrop-blur-sm"
+            >
               {images.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setImageIndex(idx)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setImageIndex(idx);
+                  }}
                   aria-label={`Ver imagen ${idx + 1}`}
                   className={`h-1.5 rounded-full transition-all ${
                     idx === imageIndex ? 'w-4 bg-[#2D2D2D]' : 'w-1.5 bg-[#2D2D2D]/30'
@@ -101,9 +119,13 @@ export default function ProductCard({ product }) {
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
           <div className="flex items-start justify-between gap-3">
-            <h3 className="text-[15px] font-medium tracking-tight text-[#2D2D2D] leading-snug">
+            <Link
+              to={detailPath}
+              onClick={(e) => e.stopPropagation()}
+              className="text-[15px] font-medium tracking-tight text-[#2D2D2D] leading-snug transition-colors hover:text-[#2D2D2D]/70"
+            >
               {product.name}
-            </h3>
+            </Link>
             <span className="shrink-0 text-sm font-semibold text-[#2D2D2D]">
               {formatPrice(product.price)}
             </span>
@@ -115,7 +137,10 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        <div className="mt-5 space-y-3.5 border-t border-[#E5E5E0]/70 pt-4">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mt-5 space-y-3.5 border-t border-[#E5E5E0]/70 pt-4 cursor-default"
+        >
           {/* Colores */}
           {colors.length > 0 && (
             <div className="flex items-center justify-between">
@@ -131,7 +156,10 @@ export default function ProductCard({ product }) {
                     <button
                       key={colorName}
                       type="button"
-                      onClick={() => setSelectedColor(colorName)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedColor(colorName);
+                      }}
                       title={colorName}
                       className={`h-4 w-4 rounded-full border transition-all ${
                         active
@@ -162,7 +190,10 @@ export default function ProductCard({ product }) {
                     key={size}
                     type="button"
                     disabled={disabled}
-                    onClick={() => setSelectedSize(size)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedSize(size);
+                    }}
                     className={`rounded-lg border py-1 text-[11px] font-medium transition-all ${
                       active
                         ? 'border-[#2D2D2D] bg-[#2D2D2D]/8 text-[#2D2D2D]'
@@ -178,16 +209,28 @@ export default function ProductCard({ product }) {
             </div>
           </div>
 
-          {/* Botón sutil con hover elegante */}
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={handleAdd}
-            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-4 py-2.5 text-xs font-medium text-[#2D2D2D] transition-all duration-200 hover:border-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:border-[#E5E5E0] disabled:bg-[#FAF9F6] disabled:text-[#2D2D2D]/35"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {isOutOfStock ? 'Sin stock en esta talla' : 'Agregar a la bolsa'}
-          </button>
+          {/* Botón sutil + Ver detalle */}
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={handleAdd}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#D4C5B9] bg-[#FAF9F6] px-4 py-2.5 text-xs font-medium text-[#2D2D2D] transition-all duration-200 hover:border-[#2D2D2D] hover:bg-[#2D2D2D] hover:text-[#FAF9F6] disabled:cursor-not-allowed disabled:border-[#E5E5E0] disabled:bg-[#FAF9F6] disabled:text-[#2D2D2D]/35"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {isOutOfStock ? 'Sin stock' : 'Agregar a la bolsa'}
+            </button>
+
+            <Link
+              to={detailPath}
+              onClick={(e) => e.stopPropagation()}
+              title="Ver detalle de la prenda"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E0] bg-white px-3 py-2.5 text-[11px] font-medium text-[#2D2D2D]/75 transition-colors hover:border-[#2D2D2D] hover:text-[#2D2D2D]"
+            >
+              Ver detalle
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
     </article>
