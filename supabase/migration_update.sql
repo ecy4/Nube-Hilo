@@ -3,10 +3,10 @@
 -- Ejecutar en el SQL Editor de Supabase sobre una BD con el esquema anterior.
 -- ============================================================================
 
--- 1. Esquema privado y permisos
+-- 1. Esquema privado y permisos (anon necesita EXECUTE en private.is_admin() para políticas SELECT públicas)
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
-GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT USAGE ON SCHEMA private TO anon, authenticated;
 
 -- 2. Asegurar columnas existentes en tablas previas (sin alterar ni borrar datos)
 ALTER TABLE IF EXISTS public.profiles
@@ -53,7 +53,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION private.is_admin() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.prevent_role_escalation()
 RETURNS trigger
@@ -369,7 +369,15 @@ CREATE TABLE IF NOT EXISTS public.product_reviews (
 CREATE INDEX IF NOT EXISTS idx_product_reviews_product_created
   ON public.product_reviews (product_id, created_at DESC);
 
--- 7. Políticas RLS (todas idempotentes con DROP POLICY IF EXISTS)
+-- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.products, public.product_reviews TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.products TO authenticated;
+GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT, UPDATE ON public.orders TO authenticated;
+GRANT SELECT ON public.order_items TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
+
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
@@ -513,3 +521,6 @@ CREATE POLICY "Admins can delete product images"
   ON storage.objects FOR DELETE
   TO authenticated
   USING (bucket_id = 'product-images' AND private.is_admin());
+
+-- Recargar caché de esquema de PostgREST
+NOTIFY pgrst, 'reload schema';

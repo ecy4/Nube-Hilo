@@ -5,7 +5,7 @@
 -- 1. Esquema privado para funciones auxiliares de seguridad (no expuesto en Data API)
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
-GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT USAGE ON SCHEMA private TO anon, authenticated;
 
 -- 2. Tabla de perfiles de usuario (vinculada a auth.users)
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -35,7 +35,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION private.is_admin() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO anon, authenticated;
 
 -- Trigger de protección contra escalación de privilegios en profiles
 CREATE OR REPLACE FUNCTION private.prevent_role_escalation()
@@ -373,8 +373,14 @@ REVOKE ALL ON FUNCTION public.create_order FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.create_order TO authenticated;
 
 -- ============================================================================
--- 7. Row Level Security (RLS)
--- ============================================================================
+-- 7. Permisos explícitos de tablas (Data API) + Row Level Security (RLS)
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.products, public.product_reviews TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.products TO authenticated;
+GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT, UPDATE ON public.orders TO authenticated;
+GRANT SELECT ON public.order_items TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
