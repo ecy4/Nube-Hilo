@@ -1,26 +1,29 @@
 import L from 'leaflet';
-import { AlertCircle, Loader2, LocateFixed } from 'lucide-react';
+import { AlertCircle, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { reverseGeocode } from '../services/geocodingService';
+import { reverseGeocode, searchMapSuggestions } from '../services/geocodingService';
 
 const customPinIcon = L.divIcon({
   className: 'custom-nube-pin',
-  html: `<div style="
-    width: 28px;
-    height: 28px;
-    border-radius: 50% 50% 50% 0;
-    background: #2D2D2D;
-    border: 3px solid #FAF9F6;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.28);
-    transform: rotate(-45deg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  "><div style="width: 8px; height: 8px; border-radius: 50%; background: #9CAF88; transform: rotate(45deg);"></div></div>`,
-  iconSize: [28, 28],
-  iconAnchor: [14, 28],
-  popupAnchor: [0, -28],
+  html: `<div style="position: relative; width: 32px; height: 38px; display: flex; flex-direction: column; align-items: center;">
+    <div style="
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      background: #2D2D2D;
+      border: 3px solid #FAF9F6;
+      box-shadow: 0 8px 18px rgba(45,45,45,0.26);
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    "><div style="width: 9px; height: 9px; border-radius: 50%; background: #9CAF88; transform: rotate(45deg);"></div></div>
+    <div style="width: 12px; height: 4px; border-radius: 999px; background: rgba(45,45,45,0.22); margin-top: 2px; filter: blur(1px);"></div>
+  </div>`,
+  iconSize: [32, 38],
+  iconAnchor: [16, 34],
+  popupAnchor: [0, -34],
 });
 
 function FlyToLocation({ lat, lng, zoom }) {
@@ -92,13 +95,31 @@ export default function LocationMap({
   const [mapNotice, setMapNotice] = useState('');
   const [targetZoom, setTargetZoom] = useState(15);
 
+  // Buscador autocomplete en el mapa (Colombia)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [searchingPlace, setSearchingPlace] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
+  const searchDebounceRef = useRef(null);
+  const searchAbortRef = useRef(null);
+  const searchBoxRef = useRef(null);
 
   useEffect(() => {
+    function handleOutside(e) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
     return () => {
+      document.removeEventListener('mousedown', handleOutside);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       if (abortRef.current) abortRef.current.abort();
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
     };
   }, []);
 
@@ -144,6 +165,46 @@ export default function LocationMap({
     [onChange, triggerReverseGeocode]
   );
 
+  function handleSearchChange(val) {
+    setSearchQuery(val);
+    setDropdownOpen(true);
+
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+
+    if (val.trim().length < 3) {
+      setSuggestions([]);
+      setSearchingPlace(false);
+      return;
+    }
+
+    searchDebounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+      setSearchingPlace(true);
+      try {
+        const items = await searchMapSuggestions(val, controller.signal);
+        setSuggestions(items);
+      } catch (err) {
+        if (err?.name !== 'AbortError') setSuggestions([]);
+      } finally {
+        setSearchingPlace(false);
+      }
+    }, 400);
+  }
+
+  function handlePickSuggestion(item) {
+    setSearchQuery(item.title);
+    setDropdownOpen(false);
+    setSuggestions([]);
+    setTargetZoom(16);
+    setMapNotice('');
+    if (onChange) onChange(item.lat, item.lng);
+    if (onAddressResolved && item.resolvedAddress) {
+      onAddressResolved(item.resolvedAddress);
+    }
+  }
+
   function handleLocateMe() {
     setMapNotice('');
     if (!navigator.geolocation) {
@@ -177,35 +238,78 @@ export default function LocationMap({
   }
 
   return (
-    <div className="space-y-2">
-      <div
-        className={`relative w-full overflow-hidden rounded-2xl border border-[#E5E5E0] ${heightClass}`}
-      >
-        <MapContainer
-          center={position}
-          zoom={15}
-          scrollWheelZoom={false}
-          className="h-full w-full"
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <FlyToLocation lat={position[0]} lng={position[1]} zoom={targetZoom} />
-          <DraggableMarker
-            position={position}
-            draggable={draggable}
-            onPositionChange={handlePinMoved}
-            popupText={popupText}
-          />
-        </MapContainer>
+    <div className="space-y-2.5">
+      {/* Barra superior limpia: Buscador autocomplete + Usar mi ubicación (sin tapar atribución Leaflet) */}
+      {draggable && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div ref={searchBoxRef} className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#2D2D2D]/45" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setDropdownOpen(true)}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Buscar dirección, barrio o punto de referencia en Colombia..."
+              className="min-h-[40px] w-full rounded-full border border-[#E5E5E0] bg-[#FAF9F6] py-2 pl-9 pr-9 text-xs text-[#2D2D2D] placeholder:text-[#2D2D2D]/45 transition-colors focus:border-[#D4C5B9] focus:bg-white focus:outline-none"
+            />
+            {searchingPlace ? (
+              <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-[#9CAF88]" />
+            ) : (
+              searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSuggestions([]);
+                  }}
+                  aria-label="Limpiar búsqueda en mapa"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#2D2D2D]/40 hover:text-[#2D2D2D]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )
+            )}
 
-        {draggable && (
+            {dropdownOpen && searchQuery.trim().length >= 3 && (
+              <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-[450] overflow-hidden rounded-2xl border border-[#E5E5E0] bg-white shadow-xl">
+                {searchingPlace && suggestions.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-[#2D2D2D]/55">Buscando ubicaciones...</p>
+                ) : suggestions.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-[#2D2D2D]/55">
+                    Sin resultados. Intenta incluir la ciudad (ej. &ldquo;El Poblado, Medellín&rdquo;).
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[#E5E5E0]/70">
+                    {suggestions.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => handlePickSuggestion(item)}
+                          className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[#FAF9F6]"
+                        >
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9CAF88]" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-[#2D2D2D]">
+                              {item.title}
+                            </p>
+                            <p className="truncate text-[11px] text-[#2D2D2D]/55">
+                              {item.subtitle}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             disabled={locatingGps}
             onClick={handleLocateMe}
-            className="absolute bottom-3 right-3 z-[400] inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white/95 px-3.5 py-1.5 text-xs font-medium text-[#2D2D2D] shadow-md backdrop-blur-sm transition-colors hover:bg-[#FAF9F6] disabled:opacity-75"
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white px-4 py-2 text-xs font-medium text-[#2D2D2D] transition-colors hover:border-[#2D2D2D] hover:bg-[#FAF9F6] disabled:opacity-70"
           >
             {locatingGps ? (
               <>
@@ -219,21 +323,45 @@ export default function LocationMap({
               </>
             )}
           </button>
+        </div>
+      )}
+
+      {/* Mapa CartoDB Voyager */}
+      <div
+        className={`relative w-full overflow-hidden rounded-2xl border border-[#E5E5E0] bg-[#FAF9F6] ${heightClass}`}
+      >
+        <MapContainer
+          center={position}
+          zoom={15}
+          scrollWheelZoom={false}
+          className="h-full w-full"
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          />
+          <FlyToLocation lat={position[0]} lng={position[1]} zoom={targetZoom} />
+          <DraggableMarker
+            position={position}
+            draggable={draggable}
+            onPositionChange={handlePinMoved}
+            popupText={popupText}
+          />
+        </MapContainer>
+
+        {resolvingAddress && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#E5E5E0] bg-white/95 px-3.5 py-1.5 text-[11px] font-medium text-[#2D2D2D] shadow-sm backdrop-blur-sm">
+            <Loader2 className="h-3 w-3 animate-spin text-[#9CAF88]" />
+            Actualizando dirección...
+          </div>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2D2D2D]/60">
-        <span className="inline-flex items-center gap-1.5">
-          {resolvingAddress ? (
-            <>
-              <Loader2 className="h-3 w-3 animate-spin text-[#9CAF88]" />
-              Completando dirección desde el mapa...
-            </>
-          ) : draggable ? (
-            'Arrastra el pin, haz clic en el mapa o usa tu GPS para completar la dirección.'
-          ) : (
-            'Ubicación exacta registrada para el envío.'
-          )}
+        <span>
+          {draggable
+            ? 'Arrastra el pin, haz clic en el mapa o busca tu dirección arriba.'
+            : 'Ubicación exacta registrada para el envío.'}
         </span>
         <span className="font-mono">
           {position[0].toFixed(5)}, {position[1].toFixed(5)}

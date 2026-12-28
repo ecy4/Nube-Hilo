@@ -25,11 +25,11 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - **Pagos desacoplados:**
   - `src/services/paymentService.js` abstrae el flujo de pago (`pending` / `paid`) usando `VITE_PAYMENT_PROVIDER` y `VITE_PAYMENT_PUBLIC_KEY` para conectar Wompi, Mercado Pago o Stripe sin acoplar la UI.
 - **Mapas Interactivos (`LocationMap.jsx` y `geocodingService.js`):**
-  - Implementado con `leaflet` + `react-leaflet` y marcador SVG personalizado (`L.divIcon`).
+  - Capa visual **CartoDB Voyager** con marcador personalizado (`#2D2D2D` / `#9CAF88` y sombra suave) e indicador flotante al arrastrar el pin.
   - Sincronización bidireccional con **Nominatim (OpenStreetMap)** en `/cuenta?section=direcciones` y `/checkout`:
-    - Geocodificación inversa (`reverseGeocode` con `debounce` y `AbortController`) al pulsar *"Usar mi ubicación"*, hacer clic o arrastrar el pin (`map.flyTo` zoom 16), completando País, Departamento, Ciudad, Barrio y Dirección exacta.
-    - Geocodificación directa (`forwardGeocode`) mediante el botón *"Ubicar dirección en el mapa"*.
-    - Sin valores fijos de `Cundinamarca`/`Bogotá` en el estado inicial (solo `placeholder`) y manejo claro de errores de permisos GPS.
+    - Limpieza automática de prefijos administrativos de Colombia (`Perímetro Urbano `, `Municipio de `, `Distrito Especial de `, `Comuna 14 - `, `Localidad de `) priorizando `neighbourhood` sobre `suburb` cuando es comuna.
+    - Buscador autocomplete integrado encima del mapa (`debounce` 400 ms, `countrycodes=co`) junto al botón *"Usar mi ubicación"* (sin tapar la atribución de Leaflet).
+    - Geocodificación directa (*"Ubicar dirección en el mapa"*) e inversa (`map.flyTo` zoom 16), sin valores fijos de `Cundinamarca`/`Bogotá`.
 - **Enrutamiento y Navegación SPA:**
   - `vercel.json` redirige cualquier ruta interna (`/(.*)`) a `/index.html` para evitar 404 en recargas en Vercel.
   - Ruta `/search` renderiza `CatalogPage` enfocando automáticamente el buscador y leyendo `?q=`.

@@ -15,6 +15,7 @@ import {
   Star,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -540,8 +541,17 @@ export default function AccountPage() {
                   }}
                   className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#2D2D2D] px-4 py-2 text-xs font-medium text-[#FAF9F6]"
                 >
-                  <Plus className="h-4 w-4" />
-                  {showAddressForm ? 'Cancelar' : 'Nueva dirección'}
+                  {showAddressForm ? (
+                    <>
+                      <X className="h-4 w-4" />
+                      Cancelar
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4" />
+                      Nueva dirección
+                    </>
+                  )}
                 </button>
               </div>
 
@@ -826,8 +836,17 @@ export default function AccountPage() {
                   onClick={() => setShowPaymentForm((v) => !v)}
                   className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#2D2D2D] px-4 py-2 text-xs font-medium text-[#FAF9F6]"
                 >
-                  <Plus className="h-4 w-4" />
-                  {showPaymentForm ? 'Cancelar' : 'Agregar método'}
+                  {showPaymentForm ? (
+                    <>
+                      <X className="h-4 w-4" />
+                      Cancelar
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4" />
+                      Agregar método
+                    </>
+                  )}
                 </button>
               </div>
 
