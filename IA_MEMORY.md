@@ -62,7 +62,8 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Vista de Detalle de Prenda (`/producto/:id`), Guía de Tallas, Prendas Relacionadas y Reseñas (`public.product_reviews` con RLS)
 
 ## 6. Auditoría AppSec y Endurecimiento (Completado)
-- **RLS y RPC (`supabase/schema.sql`):**
+- **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**
+  - `supabase/migration_update.sql`: Migración **idempotente** (sin pérdida de datos) para bases de datos que ya tenían el esquema inicial. Incluye un bloque `DO $$ ... END $$;` que elimina sobrecargas previas de `public.create_order` (evita `ERROR 42725`), `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS public.product_reviews` y `DROP POLICY IF EXISTS` antes de cada política RLS.
   - `public.create_order` ya no acepta `p_payment_status` del cliente; siempre inserta órdenes en `'pending'` (confirmación `'paid'` reservada para webhooks verificados en servidor/Edge Function con `service_role`).
   - Agrupación de ítems por `(product_id, size, color)` con bloqueo `FOR UPDATE` ordenado para impedir bypass de stock con ítems duplicados y prevenir deadlocks.
   - Trigger `private.prevent_role_escalation` en `public.profiles` para impedir escalación de rol sin recursión RLS.
