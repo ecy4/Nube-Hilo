@@ -1,4 +1,14 @@
+const ARCGIS_GEOCODE_URL =
+  'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
+
+function stripAccents(str = '') {
+  return String(str)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export function cleanColombianCity(raw = '') {
   if (typeof raw !== 'string') return '';
@@ -35,14 +45,37 @@ export function normalizeColombianAddress(raw = '') {
     .trim();
 }
 
-export function extractMainRoad(normalizedAddress = '') {
-  if (!normalizedAddress) return '';
-  // Extrae la vía principal (ej. "Carrera 48A 111-12" -> "Carrera 48A")
-  const match = normalizedAddress.match(
-    /^((?:Carrera|Calle|Diagonal|Transversal|Avenida|Circular)\s+[0-9]+[A-Za-z]?(?:\s+(?:Bis|Sur|Norte|Este|Oeste))?)/i
+export function parseColombianIntersection(raw = '') {
+  if (typeof raw !== 'string') return '';
+  const expanded = raw
+    .replace(/\b(cra|krr|kr|cr)\.?\b/gi, 'Carrera')
+    .replace(/\b(cll|cl)\.?\b/gi, 'Calle')
+    .replace(/\b(diag|dg)\.?\b/gi, 'Diagonal')
+    .replace(/\b(transv|tv|tr)\.?\b/gi, 'Transversal')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const match = expanded.match(
+    /^(Carrera|Calle|Diagonal|Transversal)\s+([0-9]+[A-Za-z]?(?:\s+(?:Bis|Sur|Norte|Este|Oeste))?)\s*(?:#|No\.?|Nro\.?|N°)\s*([0-9]+[A-Za-z]?(?:\s+(?:Sur|Norte|Este|Oeste))?)(?:\s*[-–—.\s]\s*[0-9]+)?/i
   );
-  if (match) return match[1].trim();
-  return normalizedAddress.split('-')[0].trim();
+
+  if (!match) return '';
+
+  const primaryTypeRaw = match[1].toLowerCase();
+  const primaryNum = match[2].trim();
+  const crossNum = match[3].trim();
+
+  const typeMap = {
+    carrera: { primary: 'Carrera', cross: 'Calle' },
+    calle: { primary: 'Calle', cross: 'Carrera' },
+    diagonal: { primary: 'Diagonal', cross: 'Transversal' },
+    transversal: { primary: 'Transversal', cross: 'Diagonal' },
+  };
+
+  const pair = typeMap[primaryTypeRaw];
+  if (!pair) return '';
+
+  return `${pair.primary} ${primaryNum} & ${pair.cross} ${crossNum}`;
 }
 
 export function extractCleanedAddress(addr = {}, displayName = '') {
@@ -74,6 +107,9 @@ export function extractCleanedAddress(addr = {}, displayName = '') {
   };
 }
 
+/**
+ * Geocodificación inversa (GPS / pin → campos del formulario) vía Nominatim.
+ */
 export async function reverseGeocode(lat, lng, signal) {
   const url = `${NOMINATIM_BASE}/reverse?format=jsonv2&lat=${encodeURIComponent(
     lat
@@ -94,6 +130,52 @@ export async function reverseGeocode(lat, lng, signal) {
   return extractCleanedAddress(data?.address || {}, data?.display_name || '');
 }
 
+/**
+ * Consulta directa a ArcGIS World Geocoder (gratuito, sin API key, excelente con direcciones colombianas # y -).
+ */
+async function queryArcGIS(singleLine, maxLocations = 5, signal) {
+  const url = `${ARCGIS_GEOCODE_URL}?f=json&countryCode=COL&maxLocations=${maxLocations}&outFields=Match_addr,Addr_type,City,Region,Nbrhd,StAddr&SingleLine=${encodeURIComponent(
+    singleLine
+  )}`;
+
+  const response = await fetch(url, {
+    signal,
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) return [];
+  const data = await response.json();
+  return Array.isArray(data?.candidates) ? data.candidates : [];
+}
+
+function mapArcGisCandidateToResolved(candidate) {
+  const attrs = candidate?.attributes || {};
+  const addressParts = String(attrs.Match_addr || candidate?.address || '')
+    .split(',')
+    .map((s) => s.trim());
+
+  return {
+    country: 'Colombia',
+    department: attrs.Region || '',
+    city: cleanColombianCity(attrs.City || ''),
+    neighborhood: cleanColombianNeighborhood(attrs.Nbrhd || ''),
+    addressLine: attrs.StAddr || addressParts[0] || '',
+    displayName: attrs.Match_addr || candidate?.address || '',
+  };
+}
+
+function resolveArcGisLevel(addrType = '') {
+  const exactTypes = new Set(['PointAddress', 'StreetAddress', 'Subaddress', 'StreetInt']);
+  if (exactTypes.has(addrType)) return { level: 'exact', zoom: 17 };
+  if (addrType === 'StreetName') return { level: 'street', zoom: 16 };
+  if (['Locality', 'Neighborhood', 'Postal', 'POI'].includes(addrType)) {
+    return { level: 'neighborhood', zoom: 15 };
+  }
+  return { level: 'city', zoom: 13 };
+}
+
 async function queryNominatimSingle(queryText, signal) {
   const url = `${NOMINATIM_BASE}/search?format=jsonv2&q=${encodeURIComponent(
     queryText
@@ -112,48 +194,7 @@ async function queryNominatimSingle(queryText, signal) {
   return results[0];
 }
 
-export function parseColombianIntersection(raw = '') {
-  if (typeof raw !== 'string') return '';
-  const expanded = raw
-    .replace(/\b(cra|krr|kr|cr)\.?\b/gi, 'Carrera')
-    .replace(/\b(cll|cl)\.?\b/gi, 'Calle')
-    .replace(/\b(diag|dg)\.?\b/gi, 'Diagonal')
-    .replace(/\b(transv|tv|tr)\.?\b/gi, 'Transversal')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Patrón colombiano: Carrera 48A #111-12 | Carrera 48A #111.12 | Calle 111 #48A-12
-  const match = expanded.match(
-    /^(Carrera|Calle|Diagonal|Transversal)\s+([0-9]+[A-Za-z]?(?:\s+(?:Bis|Sur|Norte|Este|Oeste))?)\s*(?:#|No\.?|Nro\.?|N°)\s*([0-9]+[A-Za-z]?(?:\s+(?:Sur|Norte|Este|Oeste))?)(?:\s*[-–—.\s]\s*[0-9]+)?/i
-  );
-
-  if (!match) return '';
-
-  const primaryTypeRaw = match[1].toLowerCase();
-  const primaryNum = match[2].trim();
-  const crossNum = match[3].trim();
-
-  const typeMap = {
-    carrera: { primary: 'Carrera', cross: 'Calle' },
-    calle: { primary: 'Calle', cross: 'Carrera' },
-    diagonal: { primary: 'Diagonal', cross: 'Transversal' },
-    transversal: { primary: 'Transversal', cross: 'Diagonal' },
-  };
-
-  const pair = typeMap[primaryTypeRaw];
-  if (!pair) return '';
-
-  return `${pair.primary} ${primaryNum} & ${pair.cross} ${crossNum}`;
-}
-
-/**
- * Búsqueda en cascada inteligente para direcciones colombianas:
- * 1. Intersección exacta (Vía principal & Vía secundaria, Ciudad, Departamento, Colombia)
- * 2. Dirección completa normalizada + Barrio + Ciudad + Colombia
- * 3. Barrio + Ciudad + Departamento + Colombia (aviso de aproximación)
- * 4. Ciudad + Departamento + Colombia
- */
-export async function forwardGeocodeCascade(
+async function forwardGeocodeNominatimFallback(
   { addressLine = '', neighborhood = '', city = '', department = '', country = 'Colombia' },
   signal
 ) {
@@ -166,7 +207,6 @@ export async function forwardGeocodeCascade(
 
   const attempts = [];
 
-  // 1. Intersección exacta de vías colombianas (ej. Carrera 48A & Calle 111, Medellín, Antioquia, Colombia)
   if (intersection && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'intersection',
@@ -175,7 +215,6 @@ export async function forwardGeocodeCascade(
     });
   }
 
-  // 2. Dirección completa normalizada + Barrio + Ciudad
   if (normAddr && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'exact',
@@ -184,7 +223,6 @@ export async function forwardGeocodeCascade(
     });
   }
 
-  // 3. Respaldo por barrio
   if (cleanNeigh && (cleanCity || cleanDept)) {
     attempts.push({
       level: 'neighborhood',
@@ -193,7 +231,6 @@ export async function forwardGeocodeCascade(
     });
   }
 
-  // 4. Respaldo final por ciudad
   if (cleanCity) {
     attempts.push({
       level: 'city',
@@ -203,7 +240,6 @@ export async function forwardGeocodeCascade(
   }
 
   const seenQueries = new Set();
-
   for (const attempt of attempts) {
     if (!attempt.query || seenQueries.has(attempt.query)) continue;
     seenQueries.add(attempt.query);
@@ -226,23 +262,138 @@ export async function forwardGeocodeCascade(
   return null;
 }
 
-export async function searchMapSuggestions(query, signal) {
-  const normalized = normalizeColombianAddress(query);
-  if (normalized.length < 3) return [];
+/**
+ * Motor principal para direcciones colombianas:
+ * 1. ArcGIS World Geocoder conservando `#` y `-` (ej. "Carrera 48A #111-12, Andalucía, Medellín, Antioquia, Colombia")
+ *    tomando el primer candidato con score >= 80 dentro de la ciudad seleccionada.
+ * 2. Respaldo automático con Nominatim si ArcGIS no devuelve resultados o falla la red.
+ */
+export async function geocodeColombianAddress(
+  { addressLine = '', neighborhood = '', city = '', department = '', country = 'Colombia' },
+  signal
+) {
+  // Normalizar solo punto como guion en placa (#111.12 -> #111-12), conservando # y -
+  const cleanAddr = String(addressLine || '')
+    .trim()
+    .replace(/(#\s*\d+[A-Za-z]?)\.(\d+)/g, '$1-$2');
+  const cleanNeigh = String(neighborhood || '').trim();
+  const cleanCity = String(city || '').trim();
+  const cleanDept = String(department || '').trim();
+  const cleanCountry = String(country || 'Colombia').trim();
 
+  const fullQuery = [cleanAddr, cleanNeigh, cleanCity, cleanDept, cleanCountry]
+    .filter(Boolean)
+    .join(', ');
+
+  if (fullQuery) {
+    try {
+      const candidates = await queryArcGIS(fullQuery, 5, signal);
+      const valid = candidates.filter(
+        (c) => Number(c.score || 0) >= 80 && c.location && Number.isFinite(c.location.y)
+      );
+
+      if (valid.length > 0) {
+        const normTargetCity = stripAccents(cleanCity);
+        const cityMatched = normTargetCity
+          ? valid.find((c) => {
+              const candCity = stripAccents(c.attributes?.City || '');
+              const candAddr = stripAccents(c.attributes?.Match_addr || c.address || '');
+              return (
+                (candCity && (candCity.includes(normTargetCity) || normTargetCity.includes(candCity))) ||
+                candAddr.includes(normTargetCity)
+              );
+            })
+          : null;
+
+        const best = cityMatched || valid[0];
+        const { level, zoom } = resolveArcGisLevel(best.attributes?.Addr_type);
+
+        return {
+          lat: Number(best.location.y),
+          lng: Number(best.location.x),
+          level,
+          zoom,
+          displayName: best.attributes?.Match_addr || best.address || '',
+          resolvedAddress: mapArcGisCandidateToResolved(best),
+          fallbackNeighborhood: cleanNeigh,
+          fallbackCity: cleanCity,
+        };
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      // Caer al respaldo de Nominatim si ArcGIS falla
+    }
+  }
+
+  return forwardGeocodeNominatimFallback(
+    {
+      addressLine: cleanAddr,
+      neighborhood: cleanNeigh,
+      city: cleanCity,
+      department: cleanDept,
+      country: cleanCountry,
+    },
+    signal
+  );
+}
+
+// Alias compatible con componentes existentes
+export const forwardGeocodeCascade = geocodeColombianAddress;
+
+/**
+ * Sugerencias para el buscador superior del mapa usando ArcGIS (con respaldo Nominatim).
+ */
+export async function searchMapSuggestions(query, signal) {
+  const cleanQuery = String(query || '')
+    .trim()
+    .replace(/(#\s*\d+[A-Za-z]?)\.(\d+)/g, '$1-$2');
+  if (cleanQuery.length < 3) return [];
+
+  try {
+    const candidates = await queryArcGIS(cleanQuery, 5, signal);
+    const filtered = candidates.filter(
+      (c) => Number(c.score || 0) >= 75 && c.location && Number.isFinite(c.location.y)
+    );
+
+    if (filtered.length > 0) {
+      return filtered.map((c, idx) => {
+        const resolved = mapArcGisCandidateToResolved(c);
+        const title =
+          resolved.addressLine ||
+          c.address?.split(',')[0]?.trim() ||
+          resolved.neighborhood ||
+          resolved.city ||
+          'Ubicación';
+        const subtitle = [resolved.neighborhood, resolved.city, resolved.department]
+          .filter(Boolean)
+          .join(', ');
+
+        return {
+          id: `arcgis-${idx}-${c.location.y}-${c.location.x}`,
+          title,
+          subtitle: subtitle || c.address || '',
+          lat: Number(c.location.y),
+          lng: Number(c.location.x),
+          resolvedAddress: resolved,
+        };
+      });
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+  }
+
+  // Respaldo Nominatim
+  const normalized = normalizeColombianAddress(cleanQuery);
   const url = `${NOMINATIM_BASE}/search?format=jsonv2&q=${encodeURIComponent(
     normalized
   )}&countrycodes=co&addressdetails=1&limit=5&accept-language=es`;
 
   const response = await fetch(url, {
     signal,
-    headers: {
-      Accept: 'application/json',
-    },
+    headers: { Accept: 'application/json' },
   });
 
   if (!response.ok) return [];
-
   const results = await response.json();
   if (!Array.isArray(results)) return [];
 
