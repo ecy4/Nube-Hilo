@@ -1,17 +1,51 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { validateCouponCode } from '../services/couponService';
+import { isValidUuid, sanitizeImageUrl, sanitizeText } from '../utils/security';
 import { useStoreSettings } from './StoreSettingsContext';
 
 const STORAGE_KEY = 'nube_hilo_cart_v1';
 const SAVED_KEY = 'nube_hilo_saved_v1';
 const FLAT_SHIPPING_COST = 12000;
+const VALID_SIZES = new Set(['XS', 'S', 'M', 'L', 'XL']);
 
 const CartContext = createContext(null);
+
+function sanitizeStoredCartItem(raw) {
+  if (!raw || typeof raw !== 'object' || !isValidUuid(raw.productId)) {
+    return null;
+  }
+  const price = Number(raw.price);
+  if (!Number.isFinite(price) || price < 0) {
+    return null;
+  }
+  const size = VALID_SIZES.has(raw.size) ? raw.size : 'M';
+  const color = sanitizeText(String(raw.color || ''), 60);
+  const quantity = Math.max(1, Math.min(50, Math.round(Number(raw.quantity) || 1)));
+
+  return {
+    key: `${raw.productId}_${size}_${color || 'default'}`,
+    productId: raw.productId.trim(),
+    name: sanitizeText(String(raw.name || 'Prenda'), 140),
+    price,
+    image: sanitizeImageUrl(raw.image, ''),
+    size,
+    color,
+    quantity,
+    availableSizes: Array.isArray(raw.availableSizes)
+      ? raw.availableSizes.filter((s) => VALID_SIZES.has(s))
+      : ['XS', 'S', 'M', 'L', 'XL'],
+    stockBySize:
+      raw.stockBySize && typeof raw.stockBySize === 'object' ? raw.stockBySize : null,
+  };
+}
 
 function loadStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    return parsed.map(sanitizeStoredCartItem).filter(Boolean).slice(0, 40);
   } catch {
     return fallback;
   }

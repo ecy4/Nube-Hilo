@@ -123,6 +123,11 @@ export function AuthProvider({ children }) {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    try {
+      localStorage.removeItem('nube_hilo_recent_searches_v1');
+    } catch {
+      // Ignorar si el almacenamiento está restringido
+    }
     setProfile(null);
     setUser(null);
     setSession(null);

@@ -1,5 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { sanitizeText } from '../utils/security';
+import { containsCardPanPattern, isValidUuid, sanitizeText } from '../utils/security';
 
 export async function createOrder({
   customerName,
@@ -7,12 +7,30 @@ export async function createOrder({
   shippingAddress,
   paymentProvider = 'Por confirmar',
   paymentReference = '',
+  couponCode = null,
   items,
 }) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error(
       'Supabase no está configurado. Configura tu archivo .env para guardar pedidos reales.'
     );
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error('Tu bolsa está vacía.');
+  }
+
+  for (const item of items) {
+    if (!isValidUuid(item?.productId)) {
+      throw new Error('Uno de los artículos de la bolsa tiene un identificador inválido. Vacía la bolsa e intenta de nuevo.');
+    }
+  }
+
+  if (
+    containsCardPanPattern(shippingAddress?.addressDetails || '') ||
+    containsCardPanPattern(shippingAddress?.addressLine || '')
+  ) {
+    throw new Error('Por tu seguridad, no incluyas números de tarjeta en los campos de dirección.');
   }
 
   const lat = Number(shippingAddress.latitude);
@@ -37,6 +55,7 @@ export async function createOrder({
     p_longitude: lng,
     p_payment_provider: sanitizeText(paymentProvider || 'Por confirmar', 60),
     p_payment_reference: sanitizeText(paymentReference, 120),
+    p_coupon_code: couponCode ? sanitizeText(String(couponCode).toUpperCase(), 40) : null,
     p_items: items.map((item) => ({
       product_id: item.productId,
       size: sanitizeText(item.size, 10),

@@ -241,7 +241,7 @@ export default function AccountPage() {
   async function handleDeleteAddress(id) {
     if (!window.confirm('¿Eliminar esta dirección guardada?')) return;
     try {
-      await deleteUserAddress(id);
+      await deleteUserAddress(id, user?.id);
       setAddresses((prev) => prev.filter((a) => a.id !== id));
     } catch (err) {
       setFeedback({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -290,7 +290,7 @@ export default function AccountPage() {
   async function handleDeletePayment(id) {
     if (!window.confirm('¿Eliminar este método de pago?')) return;
     try {
-      await deleteUserPaymentMethod(id);
+      await deleteUserPaymentMethod(id, user?.id);
       setPaymentMethods((prev) => prev.filter((p) => p.id !== id));
     } catch (err) {
       setFeedback({ type: 'error', text: getFriendlyErrorMessage(err) });
@@ -788,6 +788,10 @@ export default function AccountPage() {
                           </label>
                           <input
                             required
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            name="card_last4_ref"
                             maxLength={4}
                             pattern="[0-9]{4}"
                             value={paymentForm.last4}
@@ -807,16 +811,25 @@ export default function AccountPage() {
                         <label className="mb-1 block text-xs font-medium text-[#2D2D2D]/75">
                           {paymentForm.type === 'pse'
                             ? 'Banco preferido (ej. Bancolombia, Davivienda)'
-                            : 'Número celular asociado'}
+                            : 'Número celular asociado (10 dígitos — se guardará enmascarado)'}
                         </label>
                         <input
                           required
+                          autoComplete="off"
+                          inputMode={paymentForm.type === 'pse' ? 'text' : 'numeric'}
+                          maxLength={paymentForm.type === 'pse' ? 60 : 10}
                           value={paymentForm.phone_account}
                           onChange={(e) =>
-                            setPaymentForm((p) => ({ ...p, phone_account: e.target.value }))
+                            setPaymentForm((p) => ({
+                              ...p,
+                              phone_account:
+                                p.type === 'pse'
+                                  ? e.target.value
+                                  : e.target.value.replace(/\D/g, '').slice(0, 10),
+                            }))
                           }
                           placeholder={
-                            paymentForm.type === 'pse' ? 'Bancolombia' : '300 123 4567'
+                            paymentForm.type === 'pse' ? 'Bancolombia' : '3001234567'
                           }
                           className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                         />
@@ -1003,11 +1016,12 @@ export default function AccountPage() {
                     </label>
                     <input
                       required
-                      minLength={6}
+                      minLength={8}
+                      autoComplete="new-password"
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Mínimo 8 caracteres (letras y números)"
                       className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#2D2D2D] focus:outline-none"
                     />
                   </div>
@@ -1017,7 +1031,8 @@ export default function AccountPage() {
                     </label>
                     <input
                       required
-                      minLength={6}
+                      minLength={8}
+                      autoComplete="new-password"
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}

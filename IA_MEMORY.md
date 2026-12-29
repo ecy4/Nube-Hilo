@@ -79,20 +79,24 @@ Registro vivo de arquitectura, decisiones técnicas, esquema de base de datos, e
 - [x] Panel Admin (`/admin`) completo en 7 pestañas (`Resumen`, `Prendas`, `Pedidos`, `Cupones`, `Apariencia` CMS, `Reseñas` moderación, `Pagos y Envíos`) 100% persistido en Supabase (`coupons`, `product_reviews`, `store_settings` y `store-assets`)
 - [x] Módulo de Gestión y Preparación de Pedidos (`OrdersAdminPanel.jsx`): separado en 2 vistas con contadores en vivo (**Por entregar**: `pending`, `preparing`, `shipped` con orden alternable más antiguos/recientes primero; **Entregados e Historial**: `delivered`, `cancelled` ordenados más recientes primero), sub-filtros por estado, buscador en ambas vistas, transición automática con aviso al entregar/cancelar, método de pago real (sin `MOCK`), eliminación permanente solo para `admin` (`DELETE` RLS en `orders` y `order_items`), cancelación de pedidos `pending` por el cliente vía RPC segura `public.cancel_my_order`, Drawer de preparación (checklist de empaque, WhatsApp directo, mapa Leaflet + enlace *"Ver en Google Maps"*, número de guía `tracking_number` y nota interna `admin_notes`) y sincronización en vivo con barra de progreso en `/mis-pedidos`
 
-## 6. Auditoría AppSec y Endurecimiento (Completado)
-- **RLS y RPC (`supabase/schema.sql` y `supabase/migration_update.sql`):**
-  - `supabase/migration_update.sql`: Migración **idempotente** (sin pérdida de datos) para bases de datos que ya tenían el esquema inicial. Incluye un bloque `DO $$ ... END $$;` que elimina sobrecargas previas de `public.create_order` (evita `ERROR 42725`), `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS public.product_reviews` y `DROP POLICY IF EXISTS` antes de cada política RLS.
-  - `public.create_order` ya no acepta `p_payment_status` del cliente; siempre inserta órdenes en `'pending'` (confirmación `'paid'` reservada para webhooks verificados en servidor/Edge Function con `service_role`).
-  - Agrupación de ítems por `(product_id, size, color)` con bloqueo `FOR UPDATE` ordenado para impedir bypass de stock con ítems duplicados y prevenir deadlocks.
-  - Trigger `private.prevent_role_escalation` en `public.profiles` para impedir escalación de rol sin recursión RLS.
-  - Permisos explícitos (`REVOKE ALL` / `GRANT`) en esquema `private`, `private.is_admin()` y `public.handle_new_user()`.
-  - Restricciones `CHECK` en coordenadas (`latitude`/`longitude`), longitudes de texto y límites en el bucket `product-images` (`5 MB`, `image/jpeg`, `image/png`, `image/webp`, `image/avif`, bloqueando SVG).
-- **Frontend y Validación (`src/utils/security.js`):**
-  - Prevención de *Open Redirect* en `AuthPage.jsx` (`sanitizeRedirectPath`).
-  - Validación de archivos en `productService.js` (`validateImageFile`) y sanitización de URLs de imagen (`sanitizeImageUrl`) y texto (`sanitizeText`).
-  - Alias protegidos `/perfil` y `/historial` además de `/mis-pedidos` en `App.jsx`.
-  - Manejo de errores sanitizado (`getFriendlyErrorMessage`), eliminando `alert()` y `console.error` crudos en producción.
-  - Limpieza de warnings de `oxlint` (pureza de render y efectos).
+## 6. Auditoría AppSec y Endurecimiento (Completado + Refuerzo PCI-DSS y Datos)
+- **RLS, RPC y Protección PCI-DSS en Base de Datos (`supabase/migration_update.sql`):**
+  - `supabase/migration_update.sql`: Migración **idempotente** (sin pérdida de datos). Incluye bloque `DO $$ ... END $$;` que elimina sobrecargas previas de `public.create_order` (evita `ERROR 42725`), `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` y `DROP POLICY IF EXISTS`.
+  - **Cierre de enumeración de cupones:** Se revocó `SELECT` público en `public.coupons` (lectura de tabla exclusiva para `private.is_admin()`) y se creó el RPC `public.validate_coupon(p_code, p_subtotal)` que valida coincidencia exacta sin revelar otros códigos ni contadores internos.
+  - **`public.create_order` blindado de extremo a extremo:**
+    - Siempre inserta órdenes en `'pending'` (confirmación `'paid'` reservada para webhooks firmados en servidor con `service_role`).
+    - Valida en servidor que `p_payment_provider` coincida con un método realmente habilitado (`enabled = true`) en `public.store_settings`.
+    - Lee `free_shipping_threshold` y `standard_shipping_cost` reales desde `public.store_settings`, bloquea stock con `FOR UPDATE`, valida y descuenta `p_coupon_code` atómicamente (`used_count + 1`), y guarda `coupon_code` + `discount_amount`.
+  - **Prevención de agotamiento de inventario (`public.cancel_my_order`):** Al cancelar un pedido `pending`, restaura el stock por talla en `public.products` y libera el uso del cupón (`used_count - 1`).
+  - **Protección PCI-DSS en `public.user_payment_methods`:**
+    - Trigger `private.enforce_payment_method_security()` que bloquea secuencias de 12–19 dígitos (PAN de tarjeta) en cualquier campo, valida franquicias permitidas, enmascara celulares de Nequi/Daviplata (`300 ••• 4567`) para minimizar PII en reposo e impide que clientes manipulen `gateway_token`.
+    - Privilegios a nivel de columna (`GRANT SELECT/INSERT/UPDATE` explícitos excluyendo `gateway_token` para `authenticated`).
+  - **Protección de PII en `public.profiles`:** Trigger `private.prevent_role_escalation` endurecido para impedir cambio de `id`, escalación de `role`, suplantación de `email`, inyección de PANs y bombas JSON en `preferences` (máx. 1 KB).
+- **Frontend, Pagos, PII y Cabeceras HTTP (`src/utils/security.js`, `paymentService.js`, `accountService.js`, `vercel.json`):**
+  - **Guardia anti-llaves secretas (`isLikelySecretKey`):** `src/lib/supabase.js` y `src/services/paymentService.js` fallan en modo cerrado (*fail-closed*) si por error se configura una llave privada (`service_role`, `sb_secret_`, `prv_`, `sk_`, `whsec_`) en `VITE_*`, y exigen HTTPS fuera de `localhost`.
+  - **Referencias seguras y anti-autofill:** Referencias de pago generadas con `crypto.randomUUID()`, `autoComplete="off"` en `last4`, enmascaramiento de cuentas móviles antes de enviar a red, lista blanca de `preferences` y política de contraseña fuerte (mín. 8 caracteres con letras y números).
+  - **Sanitización de `localStorage`:** `CartContext.jsx` valida UUID, precios, tallas, cantidades e imágenes (`sanitizeImageUrl`) al hidratar el carrito, y `signOut()` limpia búsquedas recientes en dispositivos compartidos.
+  - **Cabeceras HTTP en `vercel.json`:** `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y `Permissions-Policy`.
 
 ## 7. Próximos Pasos (Configuración del usuario)
 1. Crear proyecto en Supabase y ejecutar `supabase/schema.sql`.

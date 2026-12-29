@@ -8,40 +8,29 @@ function assertSupabase() {
 
 export async function validateCouponCode(rawCode, currentSubtotal) {
   assertSupabase();
-  const code = String(rawCode || '').trim().toUpperCase();
-  if (!code) {
-    throw new Error('Ingresa un código de cupón.');
+  const code = String(rawCode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 40);
+
+  if (code.length < 3) {
+    throw new Error('Ingresa un código de cupón válido.');
   }
 
-  const { data, error } = await supabase
-    .from('coupons')
-    .select('*')
-    .eq('code', code)
-    .eq('is_active', true)
-    .maybeSingle();
+  // Usar RPC seguro para validar coincidencia exacta sin exponer la tabla public.coupons al público
+  const { data, error } = await supabase.rpc('validate_coupon', {
+    p_code: code,
+    p_subtotal: Math.max(0, Number(currentSubtotal) || 0),
+  });
 
   if (error) throw error;
   if (!data) {
     throw new Error('El cupón no existe o ya no está activo.');
   }
 
-  if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
-    throw new Error('Este cupón ha expirado.');
-  }
-
-  if (data.max_uses != null && Number(data.used_count || 0) >= Number(data.max_uses)) {
-    throw new Error('Este cupón alcanzó el límite máximo de usos.');
-  }
-
-  const minReq = Number(data.min_purchase ?? data.min_subtotal ?? 0);
-  if (Number(currentSubtotal) < minReq) {
-    throw new Error(
-      `Este cupón requiere una compra mínima de $${minReq.toLocaleString('es-CO')}.`
-    );
-  }
-
-  const discountType = data.discount_type === 'fixed' ? 'fixed' : 'percent';
-  const discountValue = Number(data.discount_value ?? data.discount_percent ?? 0);
+  const discountType = data.discountType === 'fixed' ? 'fixed' : 'percent';
+  const discountValue = Number(data.discountValue ?? 0);
 
   return {
     id: data.id,
@@ -49,7 +38,7 @@ export async function validateCouponCode(rawCode, currentSubtotal) {
     discountType,
     discountValue,
     percent: discountType === 'percent' ? discountValue : 0,
-    minSubtotal: minReq,
+    minSubtotal: Number(data.minSubtotal ?? 0),
   };
 }
 

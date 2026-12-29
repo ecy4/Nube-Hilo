@@ -36,8 +36,10 @@ ALTER TABLE IF EXISTS public.products
 
 ALTER TABLE IF EXISTS public.orders
   ADD COLUMN IF NOT EXISTS address_details text DEFAULT '',
-  ADD COLUMN IF NOT EXISTS payment_provider text NOT NULL DEFAULT 'wompi',
+  ADD COLUMN IF NOT EXISTS payment_provider text NOT NULL DEFAULT 'Por confirmar',
   ADD COLUMN IF NOT EXISTS payment_reference text,
+  ADD COLUMN IF NOT EXISTS coupon_code text,
+  ADD COLUMN IF NOT EXISTS discount_amount numeric(12, 2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS tracking_number text DEFAULT '',
   ADD COLUMN IF NOT EXISTS admin_notes text DEFAULT '',
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
@@ -89,8 +91,22 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id THEN
+    RAISE EXCEPTION 'No se permite modificar el identificador del perfil.';
+  END IF;
   IF NEW.role IS DISTINCT FROM OLD.role AND NOT private.is_admin() THEN
     RAISE EXCEPTION 'No tienes permisos para modificar el rol de usuario.';
+  END IF;
+  IF NEW.email IS DISTINCT FROM OLD.email AND (SELECT auth.uid()) IS NOT NULL AND NOT private.is_admin() THEN
+    RAISE EXCEPTION 'El correo del perfil solo puede actualizarse mediante verificación de cuenta.';
+  END IF;
+  IF NEW.preferences IS NOT NULL AND (
+    jsonb_typeof(NEW.preferences) <> 'object' OR pg_column_size(NEW.preferences) > 1024
+  ) THEN
+    RAISE EXCEPTION 'Formato o tamaño de preferencias inválido.';
+  END IF;
+  IF regexp_replace(COALESCE(NEW.document_id, '') || ' ' || COALESCE(NEW.phone, ''), '[^0-9]', '', 'g') ~ '[0-9]{13,19}' THEN
+    RAISE EXCEPTION 'Dato inválido detectado en perfil.';
   END IF;
   NEW.updated_at := now();
   RETURN NEW;
@@ -187,7 +203,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- Recrear función RPC public.create_order endurecida (14 parámetros, payment_status siempre 'pending')
+-- Recrear función RPC public.create_order endurecida (valida precios, stock, envío, método habilitado y cupón en servidor)
 CREATE OR REPLACE FUNCTION public.create_order(
   p_customer_name text,
   p_customer_email text,
@@ -202,7 +218,8 @@ CREATE OR REPLACE FUNCTION public.create_order(
   p_longitude double precision,
   p_payment_provider text,
   p_payment_reference text,
-  p_items jsonb
+  p_items jsonb,
+  p_coupon_code text DEFAULT NULL
 )
 RETURNS public.orders
 LANGUAGE plpgsql
@@ -215,14 +232,30 @@ DECLARE
   v_order public.orders;
   v_rec record;
   v_product public.products;
+  v_coupon public.coupons;
+  v_settings record;
   v_current_stock integer;
   v_subtotal numeric(12, 2) := 0;
+  v_discount numeric(12, 2) := 0;
+  v_discounted_subtotal numeric(12, 2) := 0;
+  v_free_threshold numeric(12, 2) := 150000;
+  v_standard_shipping numeric(12, 2) := 12000;
   v_shipping numeric(12, 2) := 0;
   v_total numeric(12, 2) := 0;
   v_provider text;
+  v_clean_coupon text := NULLIF(upper(trim(COALESCE(p_coupon_code, ''))), '');
+  v_method_allowed boolean := false;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para realizar un pedido.';
+  END IF;
+
+  IF char_length(trim(COALESCE(p_customer_name, ''))) < 2
+     OR char_length(trim(COALESCE(p_address_line, ''))) < 4
+     OR char_length(trim(COALESCE(p_city, ''))) < 2
+     OR char_length(trim(COALESCE(p_department, ''))) < 2
+     OR char_length(regexp_replace(COALESCE(p_contact_phone, ''), '[^0-9]', '', 'g')) < 10 THEN
+    RAISE EXCEPTION 'Completa todos los datos obligatorios de contacto y dirección.';
   END IF;
 
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
@@ -243,10 +276,49 @@ BEGIN
   FROM public.profiles
   WHERE id = v_user_id;
 
-  v_provider := CASE
-    WHEN p_payment_provider IN ('mock', 'wompi', 'mercadopago', 'stripe') THEN p_payment_provider
-    ELSE 'mock'
-  END;
+  -- Cargar tarifas de envío y métodos de pago activos desde store_settings
+  SELECT
+    free_shipping_threshold,
+    standard_shipping_cost,
+    payment_methods
+  INTO v_settings
+  FROM public.store_settings
+  WHERE key = 'general';
+
+  IF FOUND THEN
+    v_free_threshold := GREATEST(COALESCE(v_settings.free_shipping_threshold, 150000), 0);
+    v_standard_shipping := GREATEST(COALESCE(v_settings.standard_shipping_cost, 12000), 0);
+
+    IF v_settings.payment_methods IS NOT NULL
+       AND jsonb_typeof(v_settings.payment_methods) = 'array'
+       AND EXISTS (
+         SELECT 1
+         FROM jsonb_array_elements(v_settings.payment_methods) AS pm
+         WHERE COALESCE((pm->>'enabled')::boolean, false) = true
+       ) THEN
+      SELECT pm->>'label'
+      INTO v_provider
+      FROM jsonb_array_elements(v_settings.payment_methods) AS pm
+      WHERE COALESCE((pm->>'enabled')::boolean, false) = true
+        AND (
+          lower(trim(COALESCE(pm->>'id', ''))) = lower(trim(COALESCE(p_payment_provider, '')))
+          OR lower(trim(COALESCE(pm->>'label', ''))) = lower(trim(COALESCE(p_payment_provider, '')))
+        )
+      LIMIT 1;
+
+      v_method_allowed := v_provider IS NOT NULL;
+      IF NOT v_method_allowed THEN
+        RAISE EXCEPTION 'El método de pago seleccionado no está habilitado actualmente.';
+      END IF;
+    END IF;
+  END IF;
+
+  IF v_provider IS NULL THEN
+    v_provider := LEFT(NULLIF(trim(COALESCE(p_payment_provider, '')), ''), 60);
+    IF v_provider IS NULL OR lower(v_provider) = 'mock' THEN
+      v_provider := 'Por confirmar';
+    END IF;
+  END IF;
 
   INSERT INTO public.orders (
     user_id,
@@ -256,6 +328,8 @@ BEGIN
     payment_status,
     payment_provider,
     payment_reference,
+    coupon_code,
+    discount_amount,
     subtotal,
     shipping_cost,
     total,
@@ -271,22 +345,24 @@ BEGIN
   )
   VALUES (
     v_user_id,
-    trim(p_customer_name),
-    COALESCE(v_user_email, trim(p_customer_email)),
+    LEFT(trim(p_customer_name), 120),
+    COALESCE(v_user_email, LEFT(trim(p_customer_email), 160)),
     'pending',
     'pending',
     v_provider,
-    LEFT(COALESCE(p_payment_reference, ''), 120),
+    LEFT(COALESCE(trim(p_payment_reference), ''), 120),
+    NULL,
     0,
     0,
     0,
-    trim(p_country),
-    trim(p_department),
-    trim(p_city),
-    trim(p_neighborhood),
-    trim(p_address_line),
+    0,
+    LEFT(trim(p_country), 80),
+    LEFT(trim(p_department), 80),
+    LEFT(trim(p_city), 80),
+    LEFT(trim(p_neighborhood), 100),
+    LEFT(trim(p_address_line), 180),
     LEFT(COALESCE(trim(p_address_details), ''), 250),
-    trim(p_contact_phone),
+    LEFT(trim(p_contact_phone), 30),
     p_latitude,
     p_longitude
   )
@@ -355,11 +431,56 @@ BEGIN
     v_subtotal := v_subtotal + (v_product.price * v_rec.quantity);
   END LOOP;
 
-  v_shipping := CASE WHEN v_subtotal >= 150000 THEN 0 ELSE 12000 END;
-  v_total := v_subtotal + v_shipping;
+  -- Validar y descontar cupón atómicamente en servidor si se envió código
+  IF v_clean_coupon IS NOT NULL THEN
+    SELECT * INTO v_coupon
+    FROM public.coupons
+    WHERE upper(trim(code)) = v_clean_coupon
+      AND is_active = true
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'El cupón ingresado no es válido o ya no está activo.';
+    END IF;
+
+    IF v_coupon.expires_at IS NOT NULL AND v_coupon.expires_at < now() THEN
+      RAISE EXCEPTION 'El cupón ingresado ha expirado.';
+    END IF;
+
+    IF v_coupon.max_uses IS NOT NULL AND COALESCE(v_coupon.used_count, 0) >= v_coupon.max_uses THEN
+      RAISE EXCEPTION 'El cupón alcanzó el límite máximo de usos.';
+    END IF;
+
+    IF v_subtotal < COALESCE(v_coupon.min_purchase, v_coupon.min_subtotal, 0) THEN
+      RAISE EXCEPTION 'El pedido no cumple el monto mínimo requerido para este cupón.';
+    END IF;
+
+    IF v_coupon.discount_type = 'fixed' THEN
+      v_discount := LEAST(GREATEST(COALESCE(v_coupon.discount_value, 0), 0), v_subtotal);
+    ELSE
+      v_discount := ROUND(
+        (v_subtotal * LEAST(GREATEST(COALESCE(v_coupon.discount_value, v_coupon.discount_percent, 0), 0), 90)) / 100.0,
+        2
+      );
+    END IF;
+
+    UPDATE public.coupons
+    SET used_count = COALESCE(used_count, 0) + 1
+    WHERE id = v_coupon.id;
+  END IF;
+
+  v_discounted_subtotal := GREATEST(v_subtotal - v_discount, 0);
+  v_shipping := CASE
+    WHEN v_discounted_subtotal = 0 OR (v_free_threshold > 0 AND v_discounted_subtotal >= v_free_threshold) THEN 0
+    WHEN v_free_threshold = 0 THEN 0
+    ELSE v_standard_shipping
+  END;
+  v_total := v_discounted_subtotal + v_shipping;
 
   UPDATE public.orders
   SET subtotal = v_subtotal,
+      coupon_code = CASE WHEN v_discount > 0 THEN v_clean_coupon ELSE NULL END,
+      discount_amount = v_discount,
       shipping_cost = v_shipping,
       total = v_total,
       updated_at = now()
@@ -372,12 +493,12 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_order(
   text, text, text, text, text, text, text, text, text,
-  double precision, double precision, text, text, jsonb
+  double precision, double precision, text, text, jsonb, text
 ) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.create_order(
   text, text, text, text, text, text, text, text, text,
-  double precision, double precision, text, text, jsonb
+  double precision, double precision, text, text, jsonb, text
 ) TO authenticated;
 
 -- 6. Tabla nueva: Reseñas y Comentarios de Prendas (product_reviews)
@@ -439,6 +560,88 @@ CREATE TABLE IF NOT EXISTS public.user_payment_methods (
 
 CREATE INDEX IF NOT EXISTS idx_user_payment_methods_user_id
   ON public.user_payment_methods (user_id, is_default DESC, created_at DESC);
+
+-- Trigger PCI-DSS en user_payment_methods: bloquea PAN completo/CVV, enmascara celular y protege gateway_token
+CREATE OR REPLACE FUNCTION private.enforce_payment_method_security()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_digits text;
+BEGIN
+  -- Impedir que cualquier cliente reasigne user_id
+  IF TG_OP = 'UPDATE' AND NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    RAISE EXCEPTION 'No se permite reasignar el titular del método de pago.';
+  END IF;
+
+  -- Proteger gateway_token contra escritura/manipulación desde el cliente (solo backend / service_role)
+  IF (SELECT auth.uid()) IS NOT NULL THEN
+    IF TG_OP = 'INSERT' THEN
+      NEW.gateway_token := NULL;
+    ELSE
+      NEW.gateway_token := OLD.gateway_token;
+    END IF;
+  END IF;
+
+  -- Bloquear cualquier secuencia de 12 a 19 dígitos (PAN de tarjeta) en cualquier campo de texto
+  IF regexp_replace(COALESCE(NEW.label, ''), '[^0-9]', '', 'g') ~ '[0-9]{12,19}'
+     OR regexp_replace(COALESCE(NEW.brand, ''), '[^0-9]', '', 'g') ~ '[0-9]{12,19}'
+     OR regexp_replace(COALESCE(NEW.phone_account, ''), '[^0-9]', '', 'g') ~ '[0-9]{12,19}' THEN
+    RAISE EXCEPTION 'Por seguridad PCI-DSS, nunca ingreses números completos de tarjeta.';
+  END IF;
+
+  NEW.label := trim(COALESCE(NEW.label, ''));
+  IF char_length(NEW.label) < 2 OR char_length(NEW.label) > 80 THEN
+    RAISE EXCEPTION 'El alias del método de pago debe tener entre 2 y 80 caracteres.';
+  END IF;
+
+  IF NEW.type = 'card' THEN
+    IF NEW.last4 IS NULL OR NEW.last4 !~ '^[0-9]{4}$' THEN
+      RAISE EXCEPTION 'Para tarjetas debes indicar únicamente los últimos 4 dígitos.';
+    END IF;
+    IF COALESCE(NEW.brand, '') NOT IN ('Visa', 'Mastercard', 'Amex', 'Diners', 'Codensa', 'Otra') THEN
+      RAISE EXCEPTION 'Franquicia de tarjeta no válida.';
+    END IF;
+    NEW.phone_account := NULL;
+  ELSIF NEW.type IN ('nequi', 'daviplata') THEN
+    NEW.last4 := NULL;
+    NEW.brand := NULL;
+    -- Aceptar formato ya enmascarado (300 ••• 4567) o celular colombiano de 10 dígitos y enmascararlo
+    IF COALESCE(NEW.phone_account, '') !~ '^3[0-9]{2} ••• [0-9]{4}$' THEN
+      v_digits := regexp_replace(COALESCE(NEW.phone_account, ''), '[^0-9]', '', 'g');
+      IF v_digits ~ '^573[0-9]{9}$' THEN
+        v_digits := substring(v_digits FROM 3);
+      END IF;
+      IF v_digits !~ '^3[0-9]{9}$' THEN
+        RAISE EXCEPTION 'Ingresa un número celular colombiano válido de 10 dígitos para %.', NEW.type;
+      END IF;
+      NEW.phone_account := left(v_digits, 3) || ' ••• ' || right(v_digits, 4);
+    END IF;
+  ELSIF NEW.type = 'pse' THEN
+    NEW.last4 := NULL;
+    NEW.brand := NULL;
+    NEW.phone_account := trim(COALESCE(NEW.phone_account, ''));
+    IF char_length(NEW.phone_account) < 2 OR char_length(NEW.phone_account) > 60
+       OR regexp_replace(NEW.phone_account, '[^0-9]', '', 'g') ~ '[0-9]{6,}' THEN
+      RAISE EXCEPTION 'Ingresa únicamente el nombre de tu banco preferido para PSE.';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'Tipo de método de pago no soportado.';
+  END IF;
+
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.enforce_payment_method_security() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS trg_enforce_payment_method_security ON public.user_payment_methods;
+CREATE TRIGGER trg_enforce_payment_method_security
+  BEFORE INSERT OR UPDATE ON public.user_payment_methods
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_payment_method_security();
 
 -- 6D. Configuración global de la tienda y métodos de pago (store_settings)
 CREATE TABLE IF NOT EXISTS public.store_settings (
@@ -546,14 +749,24 @@ ALTER TABLE public.coupons
 
 -- 7. Permisos explícitos de tablas (Data API) + Políticas RLS
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.products, public.product_reviews, public.store_settings, public.coupons TO anon, authenticated;
-GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings, public.coupons TO authenticated;
+REVOKE SELECT ON public.coupons FROM anon, authenticated;
+GRANT SELECT ON public.products, public.product_reviews, public.store_settings TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.coupons TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.products, public.store_settings TO authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, UPDATE, DELETE ON public.orders TO authenticated;
 GRANT SELECT, DELETE ON public.order_items TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.product_reviews TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_addresses TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_payment_methods TO authenticated;
+-- En user_payment_methods ocultamos gateway_token a nivel de columna para clientes REST
+REVOKE ALL ON public.user_payment_methods FROM anon, authenticated;
+GRANT SELECT (id, user_id, type, label, brand, last4, phone_account, is_default, created_at, updated_at)
+  ON public.user_payment_methods TO authenticated;
+GRANT INSERT (user_id, type, label, brand, last4, phone_account, is_default)
+  ON public.user_payment_methods TO authenticated;
+GRANT UPDATE (label, is_default, updated_at)
+  ON public.user_payment_methods TO authenticated;
+GRANT DELETE ON public.user_payment_methods TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.user_favorites TO authenticated;
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -634,7 +847,7 @@ CREATE POLICY "Admins can delete orders"
   TO authenticated
   USING (private.is_admin());
 
--- RPC segura: el cliente solo puede pasar sus propios pedidos de 'pending' a 'cancelled'
+-- RPC segura: el cliente solo puede pasar sus propios pedidos de 'pending' a 'cancelled' (restaurando stock y cupón)
 CREATE OR REPLACE FUNCTION public.cancel_my_order(p_order_id uuid)
 RETURNS public.orders
 LANGUAGE plpgsql
@@ -644,6 +857,8 @@ AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
   v_order public.orders;
+  v_item record;
+  v_curr_stock integer;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para cancelar un pedido.';
@@ -659,6 +874,38 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Solo puedes cancelar tus propios pedidos que aún estén en estado Pendiente.';
+  END IF;
+
+  -- Restaurar inventario reservado por cada ítem del pedido cancelado
+  FOR v_item IN
+    SELECT product_id, size, quantity
+    FROM public.order_items
+    WHERE order_id = v_order.id
+      AND product_id IS NOT NULL
+    ORDER BY product_id, size
+  LOOP
+    SELECT COALESCE((stock_by_size->>v_item.size)::integer, 0)
+    INTO v_curr_stock
+    FROM public.products
+    WHERE id = v_item.product_id
+    FOR UPDATE;
+
+    IF FOUND THEN
+      UPDATE public.products
+      SET stock_by_size = jsonb_set(
+        COALESCE(stock_by_size, '{}'::jsonb),
+        ARRAY[v_item.size],
+        to_jsonb(GREATEST(v_curr_stock + COALESCE(v_item.quantity, 0), 0))
+      )
+      WHERE id = v_item.product_id;
+    END IF;
+  END LOOP;
+
+  -- Si el pedido había consumido un cupón, liberar el uso
+  IF v_order.coupon_code IS NOT NULL THEN
+    UPDATE public.coupons
+    SET used_count = GREATEST(COALESCE(used_count, 0) - 1, 0)
+    WHERE upper(trim(code)) = upper(trim(v_order.coupon_code));
   END IF;
 
   RETURN v_order;
@@ -810,12 +1057,71 @@ CREATE POLICY "Users delete own favorites"
   TO authenticated
   USING ((SELECT auth.uid()) = user_id);
 
--- COUPONS (lectura pública de cupones activos; CRUD solo admin)
+-- COUPONS (tabla cerrada al público para evitar enumeración de códigos; validación solo por RPC exacto y CRUD solo admin)
 DROP POLICY IF EXISTS "Anyone can view active coupons" ON public.coupons;
-CREATE POLICY "Anyone can view active coupons"
+DROP POLICY IF EXISTS "Admins view all coupons" ON public.coupons;
+CREATE POLICY "Admins view all coupons"
   ON public.coupons FOR SELECT
-  TO anon, authenticated
-  USING (is_active = true OR private.is_admin());
+  TO authenticated
+  USING (private.is_admin());
+
+CREATE OR REPLACE FUNCTION public.validate_coupon(p_code text, p_subtotal numeric DEFAULT 0)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_clean text := upper(trim(COALESCE(p_code, '')));
+  v_coupon public.coupons;
+  v_min numeric(12, 2);
+  v_type text;
+  v_val numeric(12, 2);
+BEGIN
+  IF char_length(v_clean) < 3 OR char_length(v_clean) > 40 THEN
+    RAISE EXCEPTION 'Ingresa un código de cupón válido.';
+  END IF;
+
+  SELECT * INTO v_coupon
+  FROM public.coupons
+  WHERE upper(trim(code)) = v_clean
+    AND is_active = true
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El cupón no existe o ya no está activo.';
+  END IF;
+
+  IF v_coupon.expires_at IS NOT NULL AND v_coupon.expires_at < now() THEN
+    RAISE EXCEPTION 'Este cupón ha expirado.';
+  END IF;
+
+  IF v_coupon.max_uses IS NOT NULL AND COALESCE(v_coupon.used_count, 0) >= v_coupon.max_uses THEN
+    RAISE EXCEPTION 'Este cupón alcanzó el límite máximo de usos.';
+  END IF;
+
+  v_min := COALESCE(v_coupon.min_purchase, v_coupon.min_subtotal, 0);
+  IF COALESCE(p_subtotal, 0) < v_min THEN
+    RAISE EXCEPTION 'Este cupón requiere una compra mínima de $%.', trim(to_char(v_min, 'FM999G999G999'));
+  END IF;
+
+  v_type := CASE WHEN v_coupon.discount_type = 'fixed' THEN 'fixed' ELSE 'percent' END;
+  v_val := COALESCE(v_coupon.discount_value, v_coupon.discount_percent, 0);
+
+  RETURN jsonb_build_object(
+    'id', v_coupon.id,
+    'code', v_coupon.code,
+    'discountType', v_type,
+    'discountValue', v_val,
+    'percent', CASE WHEN v_type = 'percent' THEN v_val ELSE 0 END,
+    'minSubtotal', v_min
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.validate_coupon(text, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.validate_coupon(text, numeric) TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Admins manage coupons insert" ON public.coupons;
 CREATE POLICY "Admins manage coupons insert"

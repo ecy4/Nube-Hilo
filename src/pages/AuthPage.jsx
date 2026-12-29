@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
-import { getFriendlyErrorMessage, sanitizeRedirectPath } from '../utils/security';
+import {
+  getFriendlyErrorMessage,
+  sanitizeRedirectPath,
+  validateStrongPassword,
+} from '../utils/security';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -27,10 +31,14 @@ export default function AuthPage() {
 
     try {
       if (mode === 'login') {
-        await signIn(email, password);
+        await signIn(email.trim(), password);
         navigate(redirectTo, { replace: true });
       } else {
-        const res = await signUp({ email, password, fullName });
+        const pwdCheck = validateStrongPassword(password);
+        if (!pwdCheck.valid) {
+          throw new Error(pwdCheck.error);
+        }
+        const res = await signUp({ email: email.trim(), password, fullName: fullName.trim() });
         if (res?.session) {
           navigate(redirectTo, { replace: true });
         } else {
@@ -143,11 +151,16 @@ export default function AuthPage() {
               <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2D2D2D]/40" />
               <input
                 required
-                minLength={6}
+                minLength={mode === 'register' ? 8 : 6}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder={
+                  mode === 'register'
+                    ? 'Mínimo 8 caracteres (letras y números)'
+                    : 'Ingresa tu contraseña'
+                }
                 className="w-full rounded-xl border border-[#E5E5E0] bg-[#FAF9F6] py-2.5 pl-10 pr-4 text-sm focus:border-[#2D2D2D] focus:outline-none"
               />
             </div>

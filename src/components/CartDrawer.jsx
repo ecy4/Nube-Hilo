@@ -2,6 +2,7 @@ import { ArrowRight, Bookmark, Minus, Plus, ShoppingBag, Trash2, X } from 'lucid
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/formatters';
+import { sanitizeImageUrl } from '../utils/security';
 
 export default function CartDrawer() {
   const navigate = useNavigate();
@@ -105,10 +106,10 @@ export default function CartDrawer() {
                     className="shrink-0"
                   >
                     <img
-                      src={
-                        item.image ||
+                      src={sanitizeImageUrl(
+                        item.image,
                         'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=160&q=70'
-                      }
+                      )}
                       alt={item.name}
                       className="h-24 w-20 rounded-xl object-cover bg-[#FAF9F6]"
                     />

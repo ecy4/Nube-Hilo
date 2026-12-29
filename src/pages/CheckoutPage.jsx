@@ -17,7 +17,11 @@ import { getUserAddresses, getUserPaymentMethods } from '../services/accountServ
 import { createOrder } from '../services/orderService';
 import { getPaymentConfig, initiatePayment } from '../services/paymentService';
 import { formatPrice, getOrderStatusMeta } from '../utils/formatters';
-import { getFriendlyErrorMessage } from '../utils/security';
+import {
+  generateSecureReference,
+  getFriendlyErrorMessage,
+  sanitizeImageUrl,
+} from '../utils/security';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -129,11 +133,22 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      // Paso 1: Crear orden real en Supabase (recalcula precios y bloquea stock, estado 'pending')
+      // Paso 1: Crear orden real en Supabase (recalcula precios, envío, cupón y bloquea stock, estado 'pending')
+      if (paymentConfig.hasUnsafeSecretKey) {
+        throw new Error(
+          'Error de seguridad: VITE_PAYMENT_PUBLIC_KEY contiene una llave privada. Corrige la configuración antes de procesar pagos.'
+        );
+      }
+
       const selectedStoreMethod =
         enabledPaymentMethods.find((m) => m.id === chosenStoreMethod) ||
         enabledPaymentMethods[0] ||
         null;
+
+      if (enabledPaymentMethods.length > 0 && !selectedStoreMethod) {
+        throw new Error('Selecciona un método de pago habilitado.');
+      }
+
       const activeGatewayId =
         selectedStoreMethod?.id || paymentConfig.provider || 'pending';
       const paymentMethodLabel =
@@ -151,7 +166,8 @@ export default function CheckoutPage() {
           contactPhone: formattedPhone,
         },
         paymentProvider: paymentMethodLabel,
-        paymentReference: `ORD-${Date.now()}`,
+        paymentReference: generateSecureReference('NH'),
+        couponCode: appliedCoupon?.code || null,
         items,
       });
 
@@ -453,7 +469,10 @@ export default function CheckoutPage() {
               {items.map((item) => (
                 <li key={item.key} className="flex items-center gap-3 py-3">
                   <img
-                    src={item.image || 'https://via.placeholder.com/80x100'}
+                    src={sanitizeImageUrl(
+                      item.image,
+                      'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=160&q=70'
+                    )}
                     alt={item.name}
                     className="h-14 w-12 rounded-lg object-cover bg-[#FAF9F6]"
                   />

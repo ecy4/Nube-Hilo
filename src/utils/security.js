@@ -69,6 +69,88 @@ export function sanitizeText(value, maxLength = 250) {
   return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLength);
 }
 
+/**
+ * Detecta si un texto contiene secuencias de 12 a 19 dígitos (posible PAN de tarjeta),
+ * incluso separadas por espacios o guiones, para evitar almacenamiento accidental PCI-DSS.
+ */
+export function containsCardPanPattern(value) {
+  if (typeof value !== 'string' || !value) return false;
+  const digitsOnly = value.replace(/\D/g, '');
+  if (digitsOnly.length >= 12 && digitsOnly.length <= 19) {
+    return true;
+  }
+  return /(?:\d[ -]*?){12,19}/.test(value);
+}
+
+/**
+ * Enmascara un celular colombiano de 10 dígitos dejando solo prefijo y últimos 4 (ej. "300 ••• 4567").
+ */
+export function maskColombianPhone(rawPhone) {
+  const trimmed = String(rawPhone || '').trim();
+  if (/^3\d{2} ••• \d{4}$/.test(trimmed)) return trimmed;
+  let digits = trimmed.replace(/\D/g, '');
+  if (digits.startsWith('57') && digits.length === 12) {
+    digits = digits.slice(2);
+  }
+  if (!/^3\d{9}$/.test(digits)) {
+    return null;
+  }
+  return `${digits.slice(0, 3)} ••• ${digits.slice(-4)}`;
+}
+
+/**
+ * Detecta si por error se configuró una llave privada/secreta en una variable pública VITE_*.
+ */
+export function isLikelySecretKey(rawKey) {
+  if (typeof rawKey !== 'string' || !rawKey.trim()) return false;
+  const key = rawKey.trim();
+
+  // Prefijos estándar de llaves secretas (Supabase, Wompi, Stripe, webhooks)
+  if (/^(sb_secret_|prv_test_|prv_prod_|sk_test_|sk_live_|rk_live_|rk_test_|whsec_)/i.test(key)) {
+    return true;
+  }
+
+  // Verificar si es un JWT de Supabase con rol service_role
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64));
+      if (payload?.role === 'service_role') {
+        return true;
+      }
+    } catch {
+      // No es JWT decodificable, continuar
+    }
+  }
+
+  return false;
+}
+
+export function generateSecureReference(prefix = 'NH') {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  const randomPart = Math.random().toString(36).slice(2, 10).toUpperCase();
+  return `${prefix}-${Date.now()}-${randomPart}`;
+}
+
+export function validateStrongPassword(password) {
+  if (typeof password !== 'string' || password.length < 8) {
+    return {
+      valid: false,
+      error: 'La contraseña debe tener al menos 8 caracteres.',
+    };
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return {
+      valid: false,
+      error: 'La contraseña debe incluir al menos una letra y un número.',
+    };
+  }
+  return { valid: true, error: '' };
+}
+
 export function getFriendlyErrorMessage(
   error,
   fallback = 'Ocurrió un problema inesperado. Intenta de nuevo.'
@@ -85,7 +167,15 @@ export function getFriendlyErrorMessage(
   if (lower.includes('email not confirmed')) {
     return 'Debes confirmar tu correo electrónico antes de iniciar sesión.';
   }
-  if (lower.includes('stock insuficiente') || lower.includes('no está disponible')) {
+  if (
+    lower.includes('stock insuficiente') ||
+    lower.includes('no está disponible') ||
+    lower.includes('cupón') ||
+    lower.includes('método de pago seleccionado') ||
+    lower.includes('pci-dss') ||
+    lower.includes('solo puedes cancelar') ||
+    lower.includes('contraseña')
+  ) {
     return msg;
   }
   if (lower.includes('row-level security') || lower.includes('permission denied')) {
